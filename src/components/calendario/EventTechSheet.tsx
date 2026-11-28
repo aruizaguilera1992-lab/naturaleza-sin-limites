@@ -707,9 +707,6 @@ export function EventTechSheet({
             </button>
           {/* Datos de decisión visibles; el resto se abre por apartado. */}
           <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="px-4 py-3 pr-14 sm:px-6 sm:pr-16">
-              <div className="space-y-3">{BLOCKS.nivelBig}{BLOCKS.experience}</div>
-            </div>
             <div className="px-4 pb-3 sm:px-6">
           {/* Portada: foto, disciplina y título */}
             <div className="relative flex mt-3 h-[clamp(170px,34vh,420px)] items-end overflow-hidden rounded-2xl border border-border">
@@ -757,6 +754,9 @@ export function EventTechSheet({
                 )}
               </div>
             </div>
+
+              {/* Características de la actividad, justo debajo de la foto y el título. */}
+              <div className="mt-3 space-y-3">{BLOCKS.nivelBig}{BLOCKS.experience}</div>
 
               <div className="mt-3 space-y-3 text-foreground">
                 {BLOCKS.descripcion}
