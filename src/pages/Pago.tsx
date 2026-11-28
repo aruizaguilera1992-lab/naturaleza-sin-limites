@@ -8,6 +8,7 @@ import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 import { Button } from "@/components/ui/button";
 import { activityProfiles, getActivityCatalogImage } from "@/data/activityProfiles";
 import { useCatalogForOuting } from "@/hooks/useCatalogForOuting";
+import { OutingInstructionSections } from "@/components/shared/OutingInstructions";
 import { useOutingPhotoState } from "@/hooks/useOutingPhoto";
 import { resolveOutingImage } from "@/lib/outingImage";
 import { LOGO_SRC } from "@/lib/site";
@@ -40,6 +41,8 @@ type Payment = {
   activity: string;
   date: string | null;
   people: string | null;
+  rules?: string | null;
+  steps?: string | null;
 };
 
 const WHATSAPP = "https://wa.me/34685609542?text=" +
@@ -77,6 +80,8 @@ const DESIGN_PAYMENT: Payment = {
   activity: "Río Guadalmina",
   date: "2026-10-17",
   people: "2",
+  rules: "Seguir en todo momento las indicaciones del guía\nPermanecer en el itinerario indicado y respetar el entorno",
+  steps: "Recepción y ajuste del material\nAproximación y recorrido guiado\nRetorno al punto de encuentro",
 };
 
 const normalize = (value: string) => value.trim().toLocaleLowerCase("es-ES");
@@ -444,6 +449,9 @@ export default function Pago() {
           </EmbeddedCheckoutProvider>
         </div>
       )}
+
+      {/* Normas y pasos de la salida, plegables para no sobrecargar la pasarela. */}
+      <OutingInstructionSections rules={payment.rules} steps={payment.steps} />
     </>,
   );
 }

@@ -108,6 +108,8 @@ Deno.serve(async (req) => {
   // Scheduled outing: seat state decides whether the booking is confirmed.
   let hasEvent = false;
   let seatState: string | null = null;
+  let outingRules: string | null = null;
+  let outingSteps: string | null = null;
   let link: { state: string; hold_expires_at: string | null; event_id: string } | null = null;
   let evInfo: { status: string; starts_at: string } | null = null;
   if (pr.booking_id) {
@@ -122,12 +124,29 @@ Deno.serve(async (req) => {
       seatState = link.state;
       const { data: ev } = await supabase
         .from("activity_events")
-        .select("starts_at, status")
+        .select("starts_at, status, rules, steps")
         .eq("id", link.event_id)
         .maybeSingle();
       evInfo = ev ?? null;
       if (ev?.starts_at) date = ev.starts_at;
+      outingRules = ev?.rules ?? null;
+      outingSteps = ev?.steps ?? null;
     }
+  }
+
+  // Private sheet: when the booking has no scheduled event with its own
+  // instructions, the same outing data lives in the sheet content.
+  if (pr.booking_id && !outingRules && !outingSteps) {
+    const { data: sheetRow } = await supabase
+      .from("activity_sheets")
+      .select("content")
+      .eq("booking_id", pr.booking_id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const content = (sheetRow?.content ?? {}) as { rules?: string | null; steps?: string | null };
+    outingRules = content.rules ?? null;
+    outingSteps = content.steps ?? null;
   }
 
   const expired = new Date(pr.expires_at).getTime() < Date.now();
@@ -197,6 +216,8 @@ Deno.serve(async (req) => {
     date,
     people,
     name,
+    rules: outingRules,
+    steps: outingSteps,
   };
 
   if (action === "status") return json({ payment });

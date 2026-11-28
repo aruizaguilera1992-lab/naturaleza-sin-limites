@@ -1,4 +1,5 @@
 import { ShieldCheck, ListOrdered } from 'lucide-react';
+import { ActivitySection } from '@/components/shared/ActivitySection';
 import { instructionLines } from '@/lib/outingInstructions';
 
 const HEADING = 'flex items-center gap-2 font-heading font-bold text-foreground';
@@ -39,6 +40,30 @@ export function OutingInstructions({ rules, steps }: { rules?: string | null; st
     <div className="grid gap-5 border-t border-border pt-5 text-sm sm:grid-cols-2">
       <OutingRules rules={rules} />
       <OutingSteps steps={steps} />
+    </div>
+  );
+}
+
+/**
+ * Normas y pasos como apartados plegables, con el mismo formato de las fichas
+ * de salida. No pinta nada si la salida no tiene ninguno de los dos.
+ */
+export function OutingInstructionSections({ rules, steps }: { rules?: string | null; steps?: string | null }) {
+  const hasRules = instructionLines(rules).length > 0;
+  const hasSteps = instructionLines(steps).length > 0;
+  if (!hasRules && !hasSteps) return null;
+  return (
+    <div className="min-w-0 overflow-hidden rounded-md border border-border">
+      {hasRules && (
+        <ActivitySection title="Normas de participación" icon={ShieldCheck}>
+          <OutingRules rules={rules} />
+        </ActivitySection>
+      )}
+      {hasSteps && (
+        <ActivitySection title="Pasos a seguir" icon={ListOrdered}>
+          <OutingSteps steps={steps} />
+        </ActivitySection>
+      )}
     </div>
   );
 }
