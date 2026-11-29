@@ -9,6 +9,7 @@ import { renderBookingEmail } from "../_shared/bookingEmail.ts";
 
 export const MAX_STANDARD_GROUP = 6;
 export const HOLD_MINUTES = 30;
+const CATEGORY_LABELS: Record<string, string> = { barranquismo: "Barranquismo", "vias-ferratas": "Vía ferrata", espeleologia: "Espeleología", escalada: "Escalada" };
 const phoneRegex = /^[+]?[\d\s()./-]{9,20}$/;
 
 export const BodySchema = z.object({
@@ -165,10 +166,19 @@ export async function handleDeposit(raw: unknown, deps: Deps): Promise<Result> {
     };
   }
 
-  const activity = getActivityPrice(body.category, body.slug);
-  if (!activity) return { status: 404, body: { error: "Actividad no disponible para pago online" } };
-
   const { db } = deps;
+  // Productos fijos: precio de catálogo. Actividades nuevas del catálogo: el precio propio de la
+  // salida (la RPC calcula la señal sobre activity_events.price_cents y rechaza importes inválidos).
+  let activity = getActivityPrice(body.category, body.slug);
+  if (!activity) {
+    const { data: ev } = await db.from("activity_events").select("title,price_cents,category,slug")
+      .eq("id", body.eventId).maybeSingle();
+    if (!ev || ev.category !== body.category || ev.slug !== body.slug || !Number.isInteger(ev.price_cents) || ev.price_cents <= 0) {
+      return { status: 404, body: { error: "Actividad no disponible para pago online" } };
+    }
+    activity = { name: String(ev.title || body.slug).slice(0, 120), category: CATEGORY_LABELS[body.category] ?? body.category, pricePerPerson: 0 };
+  }
+
   const activityLabel = `${activity.category} · ${activity.name}`;
   const { data: intent, error: intentError } = await db.rpc("create_deposit_intent", {
     _id: body.requestId,

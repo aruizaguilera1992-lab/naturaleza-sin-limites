@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  getActivityProfile,
-  isSellable,
-  type ActivityProfile,
-} from "@/data/activityProfiles";
+import { isSellable, type ActivityProfile } from "@/data/activityProfiles";
+import { profileForEvent } from "@/lib/eventProfile";
 import type { CatalogOverride } from "@/lib/catalogSync";
 
 export interface ActivityEventRow {
@@ -41,7 +38,7 @@ const EVENT_FIELDS =
 
 /** Only events whose activity exists in the commercial catalogue with a real price. */
 const decorate = (row: ActivityEventRow): ActivityEvent | null => {
-  const profile = getActivityProfile(row.category, row.slug);
+  const profile = profileForEvent(row);
   if (!profile || !isSellable(profile)) return null;
   const freeSeats = Math.max(row.capacity_total - row.seats_reserved, 0);
   return {

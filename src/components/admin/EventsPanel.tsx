@@ -1,5 +1,6 @@
 import { useAdminCatalog, usePhotoUrls, CATALOG_BUCKET } from "@/lib/adminCatalog";
 import { openGroupKeyFor, type CatalogOutingStart } from "@/lib/catalogOuting";
+import { profileForEvent } from "@/lib/eventProfile";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronDown, Copy, List, Loader2, Pencil, Plus, RefreshCw, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -237,12 +238,12 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
         catalogCents: it.edited && it.pricePerPersonEuros != null ? Math.round(it.pricePerPersonEuros * 100) : null,
         label: `${a.categoryLabel} · ${it.name} (${it.zone || it.province})${it.edited ? " · editada" : ""}` };
     });
-    // Actividades nuevas creadas en Catálogo: aparecen aquí, sin señal online automática (no hay producto vendible idéntico).
+    // Actividades nuevas creadas en Catálogo: la señal online se cobra sobre el precio de la salida.
     const custom = catalogItems.filter((it) => it.custom).map((it) => {
       const category = it.discipline === "ferratas" ? "vias-ferratas" : it.discipline;
       const slug = it.key.slice(it.key.indexOf(":") + 1);
       const sample = sellableActivities.find((a) => a.category === category);
-      return { key: `${category}|${slug}`, label: `${sample?.categoryLabel ?? category} · ${it.name}${it.zone || it.province ? ` (${it.zone || it.province})` : ""} · nueva (sin pago online)`,
+      return { key: `${category}|${slug}`, label: `${sample?.categoryLabel ?? category} · ${it.name}${it.zone || it.province ? ` (${it.zone || it.province})` : ""} · nueva`,
         category, slug, name: it.name, price: it.pricePerPersonEuros != null ? `${it.pricePerPersonEuros} €` : "Consultar",
         priceValue: it.pricePerPersonEuros ?? 0, duration: it.duration || "", image: sample?.image ?? "", categoryLabel: sample?.categoryLabel ?? category,
         photo: it.photos[0] ?? null, catalogCents: it.pricePerPersonEuros != null ? Math.round(it.pricePerPersonEuros * 100) : null };
@@ -316,9 +317,9 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
   /** Salida tal como la vería un cliente en la web, con los cambios aún sin guardar. */
   const previewEvent = useMemo(() => {
     if (!selectedActivity || !form.startsAt) return null;
-    const profile: ActivityProfile | undefined = getActivityProfile(selectedActivity.category, selectedActivity.slug);
-    if (!profile) return null;
     const payload = buildPayload(form.startsAt);
+    const profile: ActivityProfile | undefined = profileForEvent({ ...payload, catalog_snapshot: payload.catalog_snapshot as unknown as CatalogOverride | null });
+    if (!profile) return null;
     const reserved = events.find((e) => e.id === editingId)?.seats_reserved ?? 0;
     const freeSeats = Math.max(payload.capacity_total - reserved, 0);
     return {

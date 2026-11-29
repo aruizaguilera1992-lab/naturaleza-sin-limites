@@ -6,9 +6,10 @@ const input = (changes: Record<string, unknown> = {}) => ({
   email: "fixture@example.test", phone: "+34000000000", rgpd: true, environment: "sandbox",
   origin: "http://127.0.0.1:8082", ...changes,
 });
-function fake(result: unknown, error: unknown = null) {
+function fake(result: unknown, error: unknown = null, event: unknown = null) {
   const calls: unknown[] = [], notices: unknown[] = [];
-  return { calls, notices, deps: { db: { rpc: async (name: string, args: unknown) => {
+  const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: event, error: null }) };
+  return { calls, notices, deps: { db: { from: () => q, rpc: async (name: string, args: unknown) => {
     calls.push({ name, args }); return { data: result, error };
   } }, notify: async (n: unknown) => { notices.push(n); }, businessRecipients: () => [] } };
 }
@@ -52,3 +53,17 @@ Deno.test("pure event and price/date checks preserve public-outing rules", () =>
   assertEquals(unitPriceCents(event, 35), 3500); assertEquals(unitPriceCents({ ...event,price_cents: 4000 },35),4000);
   assertEquals(madridDate("2099-03-10T07:00:00Z"),"2099-03-10");
 });
+
+const customEvent = { title: "Barranco Nuevo", price_cents: 4500, category: "barranquismo", slug: "not-in-catalogue" };
+Deno.test("new catalogue activity charges on the outing's own price", async () => {
+  const f = fake({ ok: true, reused: false, booking_id: "b", token: "t", amount_cents: 2700, total_cents: 9000, starts_at: "2099-03-10T07:00:00Z" }, null, customEvent);
+  const r = await handleDeposit(input({ slug: "not-in-catalogue" }), f.deps);
+  assertEquals(r.status, 200);
+  const args = (f.calls[0] as any).args._payload;
+  assertEquals(args.activityLabel, "Barranquismo · Barranco Nuevo"); assertEquals(args.catalogueUnitCents, 0);
+});
+for (const ev of [{ ...customEvent, price_cents: null }, { ...customEvent, slug: "otra" }])
+  Deno.test("new catalogue activity without its own price or matching outing is rejected: " + JSON.stringify(ev), async () => {
+    const f = fake(null, null, ev);
+    assertEquals((await handleDeposit(input({ slug: "not-in-catalogue" }), f.deps)).status, 404); assertEquals(f.calls, []);
+  });

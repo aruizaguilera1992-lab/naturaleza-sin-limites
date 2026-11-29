@@ -40,8 +40,9 @@ export default function ReservarActividad() {
   const { category = "", slug = "" } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const activity = useMemo(() => getActivityProfile(category, slug), [category, slug]);
   const { events, loading: eventsLoading, error: eventsError, reload: reloadEvents } = useActivityEvents({ category, slug });
+  // Actividades nuevas del catálogo: su ficha sale de la salida programada (con precio propio).
+  const activity = useMemo(() => getActivityProfile(category, slug) ?? events.find((e) => e.profile)?.profile, [category, slug, events]);
 
   // La imagen lateral es la foto de la ficha del catálogo (subida desde el panel);
   // la imagen local del catálogo es solo el respaldo.
