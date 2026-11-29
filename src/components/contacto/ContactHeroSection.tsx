@@ -42,7 +42,7 @@ export function ContactHeroSection() {
       </div>
 
       {/* Contenido */}
-      <div className="container mx-auto px-4 pt-32 md:pt-40 pb-24 relative z-20">
+      <div className="container mx-auto px-4 pt-48 md:pt-56 pb-24 relative z-20">
         <div className="max-w-3xl">
           <motion.div
             initial={{ opacity: 0, y: 15 }}
