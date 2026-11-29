@@ -108,7 +108,7 @@ function Stat({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col items-center gap-0.5 rounded-xl border border-border bg-card px-2 py-1.5 text-center sm:py-2",
+        "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-border bg-card px-2 py-1.5 text-center sm:py-2",
         className,
       )}
     >
