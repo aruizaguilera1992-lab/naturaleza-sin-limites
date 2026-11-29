@@ -77,7 +77,7 @@ export function ActivityEventPicker({
             selectedId === null ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-muted/50",
           )}
         >
-          Solicitar otra fecha o salida privada (sin pago)
+          Solicitar otra fecha o salida privada
         </button>
       )}
       {events.filter((event) => event.id === selectedId).map((event) => <OutingInstructions key={event.id} rules={event.rules} steps={event.steps} />)}
