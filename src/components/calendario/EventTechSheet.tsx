@@ -701,8 +701,8 @@ export function EventTechSheet({
               </span>{" "}
               <span className="whitespace-nowrap text-[11px]">/ persona · señal del 30 %</span>
             </p>
-            <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-              <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
+              <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
                 {/* La reserva permanece accesible con los apartados abiertos o cerrados. */}
                 {event.isFull ? (
                   <Button size="sm" disabled>
@@ -711,8 +711,8 @@ export function EventTechSheet({
                 ) : (
                   <Button
                     asChild
-                    size="sm"
-                    className="transition-all duration-300 active:scale-95"
+                    size="lg"
+                    className="min-h-14 w-full rounded-lg text-base transition-all duration-300 active:scale-95 sm:w-auto"
                   >
                     <Link to={bookingUrl}>Reservar plaza</Link>
                   </Button>
