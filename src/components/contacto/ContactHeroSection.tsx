@@ -10,7 +10,7 @@ export function ContactHeroSection() {
   };
 
   return (
-    <section className="relative min-h-[92vh] md:h-screen flex items-center overflow-hidden bg-background">
+    <section className="relative min-h-[92vh] md:min-h-screen flex items-center overflow-hidden bg-background">
       {/* Escena: paisaje */}
       <div className="absolute inset-0 z-0">
         <img
