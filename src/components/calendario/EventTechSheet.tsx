@@ -540,7 +540,7 @@ export function EventTechSheet({
 
   const BLOCKS: Record<string, ReactNode> = {
     stats: (
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat icon={CalendarDays} label="Fecha" value={<span className="capitalize">{dateShort}</span>} />
         <Stat icon={Waves} label="Precio" value={priceLabel} hint="por persona · señal del 30 %" />
         <Stat
@@ -553,6 +553,17 @@ export function EventTechSheet({
               : `grupo: ${sheet.group || "consultar"}`
           }
         />
+        {sheet.experience && (
+          <Stat
+            icon={Award}
+            label="Experiencia"
+            value={
+              <span className="font-sans text-[11px] font-semibold leading-snug sm:text-[13px]">
+                {sheet.experience}
+              </span>
+            }
+          />
+        )}
       </div>
     ),
 
@@ -755,11 +766,8 @@ export function EventTechSheet({
               </div>
             </div>
 
-              {/* Características de la actividad, justo debajo de la foto y el título. */}
-              <div className="mt-3 space-y-3">{BLOCKS.nivelBig}{BLOCKS.experience}</div>
-
-              {/* Fecha, precio y plazas, debajo de las características. */}
-              <div className="mt-3">{BLOCKS.stats}</div>
+              {/* Cuadrícula 2×4: nivel y condiciones arriba; fecha, precio, plazas y experiencia debajo. */}
+              <div className="mt-3 space-y-2">{BLOCKS.nivelBig}{BLOCKS.stats}</div>
 
               <div className="mt-3 space-y-3 text-foreground">
                 {BLOCKS.descripcion}
