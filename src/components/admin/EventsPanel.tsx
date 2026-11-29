@@ -229,7 +229,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
   const activities = useMemo(() => {
     const keys = sellableActivities.map((a) => a.key);
     const byKey = new Map(catalogItems.map((it) => [openGroupKeyFor(it, keys), it] as const));
-    return sellableActivities.map((a) => {
+    const base = sellableActivities.map((a) => {
       const it = byKey.get(a.key);
       if (!it) return { ...a, photo: null as string | null, catalogCents: null as number | null };
       const price = it.pricePerPersonEuros != null ? `${it.pricePerPersonEuros} €` : a.price;
@@ -237,10 +237,23 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
         catalogCents: it.edited && it.pricePerPersonEuros != null ? Math.round(it.pricePerPersonEuros * 100) : null,
         label: `${a.categoryLabel} · ${it.name} (${it.zone || it.province})${it.edited ? " · editada" : ""}` };
     });
+    // Actividades nuevas creadas en Catálogo: aparecen aquí, sin señal online automática (no hay producto vendible idéntico).
+    const custom = catalogItems.filter((it) => it.custom).map((it) => {
+      const category = it.discipline === "ferratas" ? "vias-ferratas" : it.discipline;
+      const slug = it.key.slice(it.key.indexOf(":") + 1);
+      const sample = sellableActivities.find((a) => a.category === category);
+      return { key: `${category}|${slug}`, label: `${sample?.categoryLabel ?? category} · ${it.name}${it.zone || it.province ? ` (${it.zone || it.province})` : ""} · nueva (sin pago online)`,
+        category, slug, name: it.name, price: it.pricePerPersonEuros != null ? `${it.pricePerPersonEuros} €` : "Consultar",
+        priceValue: it.pricePerPersonEuros ?? 0, duration: it.duration || "", image: sample?.image ?? "", categoryLabel: sample?.categoryLabel ?? category,
+        photo: it.photos[0] ?? null, catalogCents: it.pricePerPersonEuros != null ? Math.round(it.pricePerPersonEuros * 100) : null };
+    });
+    return [...base, ...custom];
   }, [catalogItems]);
   const catalogItemFor = useCallback((activityKey: string) => {
     const keys = sellableActivities.map((a) => a.key);
-    return catalogItems.find((it) => openGroupKeyFor(it, keys) === activityKey) ?? null;
+    return catalogItems.find((it) => openGroupKeyFor(it, keys) === activityKey)
+      ?? catalogItems.find((it) => it.custom && `${it.discipline === "ferratas" ? "vias-ferratas" : it.discipline}|${it.key.slice(it.key.indexOf(":") + 1)}` === activityKey)
+      ?? null;
   }, [catalogItems]);
   const selectedActivity = useMemo(
     () => activities.find((a) => a.key === form.activityKey),
@@ -295,7 +308,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
       steps: form.steps.trim() || null,
       whatsapp_group_url: safeWhatsappGroup(form.whatsappGroup),
       catalog_snapshot: (fields
-        ? snapshotFromFields(catalogKeyForEvent(activity.category, activity.slug), fields, { zone: catalogItemFor(activity.key)?.zone, province: catalogItemFor(activity.key)?.province })
+        ? snapshotFromFields((catalogItemFor(activity.key)?.custom ? catalogItemFor(activity.key)!.key : catalogKeyForEvent(activity.category, activity.slug)), fields, { zone: catalogItemFor(activity.key)?.zone, province: catalogItemFor(activity.key)?.province })
         : null) as unknown as Json,
     };
   };
@@ -394,7 +407,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
     }
 
     if (fields && selectedActivity) {
-      const err = await saveFieldsToCatalog(catalogKeyForEvent(selectedActivity.category, selectedActivity.slug), fields);
+      const err = await saveFieldsToCatalog(catalogItemFor(selectedActivity.key)?.custom ? catalogItemFor(selectedActivity.key)!.key : catalogKeyForEvent(selectedActivity.category, selectedActivity.slug), fields);
       if (err) setMessage(`Salida guardada, pero no se pudo actualizar el Catálogo: ${err}`);
     }
     resetForm();
