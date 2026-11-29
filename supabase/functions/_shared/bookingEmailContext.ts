@@ -11,8 +11,8 @@ export async function readBookingEmailContext(db: any, bookingId: string | null,
   const { data: booking, error } = await db.from("bookings").select("activity, preferred_date, number_of_people, name, email, phone, discount_percent, discount_cents, status").eq("id", bookingId).maybeSingle();
   if (error || !booking) return payment ? { money: { paymentCents: payment.amount_cents, currency: payment.currency } } : {};
   const { data: link } = await db.from("activity_event_bookings").select("event_id").eq("booking_id", bookingId).maybeSingle();
-  const { data: event } = link?.event_id ? await db.from("activity_events").select("starts_at, price_cents").eq("id", link.event_id).maybeSingle() : { data: null };
-  const context: Partial<BookingEmailData> = { activity: booking.activity, date: event?.starts_at ?? booking.preferred_date, people: booking.number_of_people, name: booking.name, email: booking.email, phone: booking.phone, scheduled: Boolean(link) };
+  const { data: event } = link?.event_id ? await db.from("activity_events").select("starts_at, price_cents, whatsapp_group_url").eq("id", link.event_id).maybeSingle() : { data: null };
+  const context: Partial<BookingEmailData> = { activity: booking.activity, date: event?.starts_at ?? booking.preferred_date, people: booking.number_of_people, name: booking.name, email: booking.email, phone: booking.phone, scheduled: Boolean(link), whatsappGroup: event?.whatsapp_group_url ?? null };
   context.bookingDateConfirmed = received && !link && Boolean(booking.preferred_date) && booking.status !== "cancelada";
   if (!payment) return context;
   const { data: rows, error: paymentError } = await db.from("payment_requests").select("id, kind, amount_cents, total_cents, status").eq("booking_id", bookingId);

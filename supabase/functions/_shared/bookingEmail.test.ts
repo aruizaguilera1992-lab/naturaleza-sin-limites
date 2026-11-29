@@ -149,3 +149,13 @@ Deno.test("final private receipt uses paid balance without inventing a deposit",
   assertStringIncludes(full.text.replace(/\u00a0/g, " "), "Saldo pendiente: 0,00 €");
   assert(!full.text.includes("Bizum"));
 });
+
+Deno.test("la confirmación de salida programada incluye el grupo de WhatsApp válido", () => {
+  const ok = renderBookingEmail({ ...bookingEmailFixtures["confirmacion-final"], whatsappGroup: "https://chat.whatsapp.com/AbCdEf1234567890" });
+  assertStringIncludes(ok.html, "https://chat.whatsapp.com/AbCdEf1234567890");
+  assertStringIncludes(ok.text, "Grupo privado de WhatsApp");
+  const bad = renderBookingEmail({ ...bookingEmailFixtures["confirmacion-final"], whatsappGroup: "https://evil.example/x" });
+  if (bad.html.includes("Unirme al grupo")) throw new Error("enlace no válido mostrado");
+  const link = renderBookingEmail({ ...bookingEmailFixtures["enlace-salida-programada"], whatsappGroup: "https://chat.whatsapp.com/AbCdEf1234567890" });
+  if (link.html.includes("chat.whatsapp.com")) throw new Error("grupo mostrado antes de pagar");
+});
