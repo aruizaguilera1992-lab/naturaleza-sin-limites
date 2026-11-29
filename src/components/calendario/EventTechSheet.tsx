@@ -255,17 +255,17 @@ function readDescription(
   return { paragraphs, list };
 }
 
-/** Descripción de la ficha, maquetada en bloques cortos y etiquetados. */
+/** Descripción continua con las tarifas agrupadas debajo. */
 function Description({ blocks, labels = [] }: { blocks: DescBlock[]; labels?: string[] }) {
   if (blocks.length === 0) return null;
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-3">
       {blocks.map((b, i) => {
         const label = labels[i] ?? (b.kind === "list" ? b.label : undefined);
         return (
           <section
             key={`${b.kind}-${i}`}
-            className="min-w-0 rounded-2xl border border-border/60 bg-card/60 p-2 sm:p-3"
+            className="min-w-0"
           >
             {label ? (
               <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-primary">
@@ -306,75 +306,6 @@ function Description({ blocks, labels = [] }: { blocks: DescBlock[]; labels?: st
                 </ul>
               </>
             )}
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
-/**
- * Diapositiva «En detalle»: el párrafo principal va resaltado y las
- * características se maquetan en rejilla con sus títulos en negrita.
- */
-function Detalle({ blocks }: { blocks: DescBlock[] }) {
-  if (blocks.length === 0) return null;
-  let featuredUsed = false;
-  return (
-    <div className="space-y-1.5">
-      {blocks.map((b, i) => {
-        if (b.kind === "text") {
-          const featured = !featuredUsed;
-          featuredUsed = true;
-          return featured ? (
-            <section
-              key={`text-${i}`}
-              className="min-w-0 rounded-2xl border border-primary/25 border-l-2 border-l-primary bg-primary/5 p-2.5 sm:p-3"
-            >
-              <p className="max-w-none text-[13px] font-medium leading-relaxed text-foreground sm:text-sm">
-                {b.text}
-              </p>
-            </section>
-          ) : (
-            <section
-              key={`text-${i}`}
-              className="min-w-0 rounded-2xl border border-border/60 bg-card/60 p-2 sm:p-2.5"
-            >
-              <p className="max-w-none text-[12px] leading-relaxed text-muted-foreground sm:text-[13px]">
-                {b.text}
-              </p>
-            </section>
-          );
-        }
-        return (
-          <section
-            key={`list-${i}`}
-            className="min-w-0 rounded-2xl border border-border/60 bg-card/60 p-2 sm:p-3"
-          >
-            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-primary">
-              {b.label ?? "Características"}
-            </p>
-            {b.intro ? (
-              <p className="mt-0.5 max-w-none text-[12px] leading-relaxed text-muted-foreground sm:text-[13px]">
-                {b.intro}
-              </p>
-            ) : null}
-            <ul className="mt-1.5 grid gap-1.5">
-              {b.items.map((it, j) => (
-                <li
-                  key={`${it.title}-${j}`}
-                  className="flex gap-1.5 text-[12px] leading-snug text-muted-foreground sm:text-[13px]"
-                >
-                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
-                  <span className="min-w-0">
-                    {it.title ? (
-                      <b className="font-semibold text-foreground">{it.title}. </b>
-                    ) : null}
-                    {it.body}
-                  </span>
-                </li>
-              ))}
-            </ul>
           </section>
         );
       })}
@@ -454,25 +385,11 @@ export function EventTechSheet({
     month: "short",
   });
 
-  /* ---- Descripción: tres bloques en portada y el resto en «Con detalle» ---- */
-  const desc = readDescription(sheet.description, wide ? 200 : 200);
-  const listMax = wide ? 2 : 2;
-  const listShown = desc.list
-    ? { ...desc.list, items: desc.list.items.slice(0, listMax) }
-    : undefined;
-  const listRest =
-    desc.list && desc.list.items.length > listMax
-      ? { ...desc.list, items: desc.list.items.slice(listMax) }
-      : undefined;
+  // La descripción y sus tarifas se leen juntas, sin fragmentarlas en tarjetas.
+  const desc = readDescription(sheet.description, Number.POSITIVE_INFINITY);
   const descShown: DescBlock[] = [
-    ...(desc.paragraphs[0] ? [{ kind: "text", text: desc.paragraphs[0] } as DescBlock] : []),
-    ...(listShown ? [listShown] : []),
-  ];
-  const extraParas = desc.paragraphs.slice(1);
-  // Primero los párrafos (el principal va resaltado) y al final las características.
-  const descRest: DescBlock[] = [
-    ...extraParas.map((t) => ({ kind: "text", text: t }) as DescBlock),
-    ...(listRest ? [listRest] : []),
+    ...desc.paragraphs.map((text) => ({ kind: "text", text }) as DescBlock),
+    ...(desc.list ? [desc.list] : []),
   ];
 
   /* ---- Diapositivas: se arman según la pantalla y los datos que existen ---- */
@@ -485,16 +402,6 @@ export function EventTechSheet({
       title: "Ficha de la actividad",
       blocks: ["stats", "meeting", "descripcion"],
     },
-    ...(descRest.length > 0
-      ? [
-          {
-            key: "detalle",
-            eyebrow: "La actividad",
-            title: "En detalle",
-            blocks: ["detalle"],
-          },
-        ]
-      : []),
     ...(videoEmbed
       ? [
           {
@@ -570,8 +477,6 @@ export function EventTechSheet({
     descripcion: <Description blocks={descShown} labels={DESC_LABELS} />,
 
     meeting: <MeetingSpot text={sheet.meetingPoint} />,
-
-    detalle: <Detalle blocks={descRest} />,
 
     video: videoEmbed ? (
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-black/40">
@@ -771,7 +676,6 @@ export function EventTechSheet({
 
               <div className="mt-3 space-y-3 text-foreground">
                 {BLOCKS.descripcion}
-                {BLOCKS.detalle}
               </div>
               <div key={String(open)} className="mt-3 border-t border-border">
                 {sheet.meetingPoint && <ActivitySection title="Punto de encuentro" icon={MapPin}>{BLOCKS.meeting}</ActivitySection>}
