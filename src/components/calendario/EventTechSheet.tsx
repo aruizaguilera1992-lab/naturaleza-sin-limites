@@ -59,7 +59,7 @@ const FITNESS: Record<string, number> = { básica: 1, basica: 1, media: 2, alta:
 const LEVEL_NAME = ["Iniciación", "Intermedio", "Avanzado"];
 
 /** Etiqueta del párrafo de apertura de la descripción. */
-const DESC_LABELS = ["La salida"];
+const DESC_LABELS = ["La actividad"];
 
 /** true en pantallas de escritorio: diapositivas con más bloques cada una. */
 function useIsWide() {
@@ -481,7 +481,7 @@ export function EventTechSheet({
   const slides: Slide[] = [
     {
       key: "portada",
-      eyebrow: "Salida programada",
+      eyebrow: "Actividad programada",
       title: "Ficha de la actividad",
       blocks: ["stats", "meeting", "descripcion"],
     },
