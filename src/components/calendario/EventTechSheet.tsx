@@ -358,8 +358,7 @@ export function EventTechSheet({
 }) {
   const [open, setOpen] = useState(false);
   const wide = useIsWide();
-  // Las salidas guardan su propia copia de la ficha; la foto siempre se toma del catálogo
-  // actual (si el admin la cambia en el catálogo, la ficha pública la refleja).
+  // La salida conserva sus condiciones; descripción y foto usan el catálogo actual.
   const snapshot = event.catalog_snapshot ?? null;
   const { override: live } = useCatalogForOuting(event.category, event.slug);
   const sheet = mergeOutingSheet(event, event.profile, snapshot ?? live);
@@ -386,7 +385,7 @@ export function EventTechSheet({
   });
 
   // La descripción y sus tarifas se leen juntas, sin fragmentarlas en tarjetas.
-  const desc = readDescription(sheet.description, Number.POSITIVE_INFINITY);
+  const desc = readDescription(live?.description ?? sheet.description, Number.POSITIVE_INFINITY);
   const descShown: DescBlock[] = [
     ...desc.paragraphs.map((text) => ({ kind: "text", text }) as DescBlock),
     ...(desc.list ? [desc.list] : []),
