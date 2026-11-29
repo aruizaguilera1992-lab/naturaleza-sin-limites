@@ -32,16 +32,16 @@ Deno.serve(async (req) => {
           .select("*").single();
         if (error) throw error;
         sub = data;
-      } else if (sub.status !== "confirmado") {
-        // Re-subscription restarts the double opt-in with a fresh token.
+      } else if (sub.status === "baja") {
+        // Unverified callers may only issue a fresh confirmation link; status,
+        // segments and consent stay untouched until the inbox owner confirms.
         const { data, error } = await db.from("newsletter_subscribers")
-          .update({ status: "pendiente", segments: p.segments, consent_version: CONSENT_VERSION, unsubscribed_at: null,
-            confirm_token: crypto.getRandomValues(new Uint8Array(24)).reduce((s, b) => s + b.toString(16).padStart(2, "0"), "") })
-          .eq("id", sub.id).select("*").single();
+          .update({ confirm_token: crypto.getRandomValues(new Uint8Array(24)).reduce((s, b) => s + b.toString(16).padStart(2, "0"), "") })
+          .eq("id", sub.id).eq("status", "baja").select("*").single();
         if (error) throw error;
         sub = data;
       }
-      if (sub.status === "pendiente") {
+      if (sub.status === "pendiente" || sub.status === "baja") {
         await db.from("consent_records").insert({ subscriber_id: sub.id, action: "alta", consent_text: CONSENT_TEXT, consent_version: CONSENT_VERSION, ip, user_agent: ua });
         const link = `${site}/newsletter?accion=confirmar&token=${sub.confirm_token}`;
         const html = layout("Confirma tu suscripción", `
@@ -64,11 +64,11 @@ Deno.serve(async (req) => {
     if (!sub) return json({ ok: false, error: "not_found" }, 404);
 
     if (p.action === "confirm") {
-      if (sub.status === "baja") return json({ ok: false, error: "unsubscribed" }, 409);
       if (sub.status === "confirmado") return json({ ok: true, already: true, discount_code: sub.discount_code });
       const code = discountCode(sub.id);
       const { error } = await db.from("newsletter_subscribers")
-        .update({ status: "confirmado", confirmed_at: new Date().toISOString(), discount_code: code }).eq("id", sub.id).eq("status", "pendiente");
+        .update({ status: "confirmado", confirmed_at: new Date().toISOString(), discount_code: code, unsubscribed_at: null, consent_version: CONSENT_VERSION })
+        .eq("id", sub.id).in("status", ["pendiente", "baja"]);
       if (error) throw error;
       await db.from("consent_records").insert({ subscriber_id: sub.id, action: "confirmacion", consent_text: CONSENT_TEXT, consent_version: sub.consent_version, ip, user_agent: ua });
       const unsub = `${site}/newsletter?accion=baja&token=${sub.unsubscribe_token}`;
