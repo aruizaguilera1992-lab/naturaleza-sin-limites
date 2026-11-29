@@ -37,9 +37,8 @@ export function OutingInstructions({ rules, steps }: { rules?: string | null; st
   const sequence = instructionLines(steps);
   if (!norms.length && !sequence.length) return null;
   return (
-    <div className="grid gap-5 border-t border-border pt-5 text-sm sm:grid-cols-2">
-      <OutingRules rules={rules} />
-      <OutingSteps steps={steps} />
+    <div className="border-t border-border pt-5 text-sm">
+      <OutingInstructionSections rules={rules} steps={steps} />
     </div>
   );
 }
