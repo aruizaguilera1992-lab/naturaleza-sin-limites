@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useCookieConsent } from '@/context/CookieConsentContext';
 
-// TODO: Reemplaza este ID con tu ID real de Google Analytics
-const GA_ID = 'G-XXXXXXX';
+const GA_ID = 'G-N1GZBVDH6D';
 
 export function AnalyticsLoader() {
   const { consent } = useCookieConsent();
