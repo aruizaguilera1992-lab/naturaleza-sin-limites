@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import escaladaHombre from '@/assets/escalada-techo-hombre.jpg';
 import escaladaMujer from '@/assets/escalada-techo-mujer.jpg';
+import resistenciaImage from '@/assets/capacidad-resistencia.webp';
+import fuerzaImage from '@/assets/capacidad-fuerza-funcional.webp';
+import movilidadImage from '@/assets/capacidad-movilidad-estabilidad.webp';
+import progresoImage from '@/assets/capacidad-progreso.webp';
 import { OnlineRequestForm } from './OnlineRequestForm';
 
 const Eyebrow = ({ children }: { children: React.ReactNode }) => (
@@ -68,34 +72,11 @@ export function OnlineHero() {
 }
 
 const benefits = [
-  { icon: Timer, title: 'Resistencia', text: 'Llega entero al final de la jornada: aproximaciones largas, desniveles y horas de actividad sin perder energía.' },
-  { icon: Dumbbell, title: 'Fuerza funcional', text: 'Tracción, piernas, core y agarre para trepar, cargar la mochila y moverte con seguridad en cuerda.' },
-  { icon: Mountain, title: 'Movilidad y estabilidad', text: 'Articulaciones preparadas para pasos amplios, apoyos inestables y posturas exigentes en roca o cueva.' },
-  { icon: LineChart, title: 'Progreso con criterio', text: 'Cada sesión queda registrada para ver tu evolución y ajustar el plan semana a semana.' },
+  { icon: Timer, image: resistenciaImage, imageAlt: 'Corredor ascendiendo por la montaña para entrenar la resistencia', title: 'Resistencia', text: 'Llega entero al final de la jornada: aproximaciones largas, desniveles y horas de actividad sin perder energía.' },
+  { icon: Dumbbell, image: fuerzaImage, imageAlt: 'Deportista realizando una dominada para trabajar la fuerza funcional y el agarre', title: 'Fuerza funcional', text: 'Tracción, piernas, core y agarre para trepar, cargar la mochila y moverte con seguridad en cuerda.' },
+  { icon: Mountain, image: movilidadImage, imageAlt: 'Deportista en una zancada lateral para trabajar movilidad y estabilidad', title: 'Movilidad y estabilidad', text: 'Articulaciones preparadas para pasos amplios, apoyos inestables y posturas exigentes en roca o cueva.' },
+  { icon: LineChart, image: progresoImage, imageAlt: 'Entrenador revisando el registro de sesiones y la evolución del entrenamiento', title: 'Progreso con criterio', text: 'Cada sesión queda registrada para ver tu evolución y ajustar el plan semana a semana.' },
 ];
-
-const capacityPaths = [
-  // Endurance: continuous ascent with successive contour lines.
-  ['M12 100 52 74 78 84 122 35 155 55 205 12', 'M12 118 52 92 78 102 122 53 155 73 205 30', 'M12 136 52 110 78 120 122 71 155 91 205 48'],
-  // Functional strength: tension through a central grip and two anchors.
-  ['M24 18 88 60 M152 18 88 60 M88 60 88 132', 'M64 68 64 94 78 108 100 108 114 94 114 68', 'M24 8v20 M14 18h20 M152 8v20 M142 18h20'],
-  // Mobility: articulated movement around a stable triangular base.
-  ['M100 18 78 58 110 88 140 126 M78 58 48 90 28 126', 'M28 126h112 M64 126 110 88', 'M124 24a52 52 0 0 1 42 54 M28 48a60 60 0 0 0-10 52'],
-  // Progress: a measured staircase with an ascending trajectory.
-  ['M18 130h36v-28h38V74h38V46h38V18h32', 'M18 82 54 64 92 48 130 28 168 10', 'M18 144h182'],
-];
-
-function CapacityMotif({ index }: { index: number }) {
-  return (
-    <div aria-hidden="true" className="relative mb-6 flex h-36 items-center justify-center border-b border-primary/25 pb-4">
-      <svg viewBox="0 0 220 160" fill="none" className="h-full w-full max-w-56 text-primary transition-transform duration-700 motion-safe:group-hover:-translate-y-1">
-        <path d="M8 8h18M8 8v18M212 152h-18M212 152v-18" stroke="currentColor" strokeWidth="1" opacity="0.4" />
-        {capacityPaths[index]?.map((d, n) => <path key={d} d={d} stroke="currentColor" strokeWidth={n === 0 ? 3 : 1.5} strokeLinecap="round" strokeLinejoin="round" opacity={n === 0 ? 1 : 0.5} />)}
-      </svg>
-      <span className="absolute bottom-3 right-0 font-heading text-xs font-bold text-primary/70">0{index + 1}</span>
-    </div>
-  );
-}
 
 export function OnlineBenefits() {
   return (
@@ -104,10 +85,12 @@ export function OnlineBenefits() {
         <Eyebrow>Qué entrenamos</Eyebrow>
         <h2 className="max-w-2xl text-3xl font-extrabold leading-tight sm:text-5xl">Lo que la montaña te pide.</h2>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {benefits.map(({ icon: Icon, title, text }, index) => (
+          {benefits.map(({ icon: Icon, image, imageAlt, title, text }) => (
             <article key={title} className="group relative flex flex-col overflow-hidden rounded-lg border border-border bg-card p-6">
               <div className="relative">
-                <CapacityMotif index={index} />
+                <div className="mb-6 aspect-[3/2] overflow-hidden border-b border-primary/25">
+                  <img src={image} alt={imageAlt} width={960} height={640} loading="lazy" decoding="async" className="h-full w-full object-contain transition-transform duration-700 motion-safe:group-hover:scale-105" />
+                </div>
                 <Icon className="h-9 w-9 text-primary" aria-hidden />
                 <h3 className="mt-5 text-xl font-extrabold">{title}</h3>
                 <p className="mt-2 text-sm leading-6 text-foreground/80">{text}</p>
