@@ -758,11 +758,13 @@ export function EventTechSheet({
               {/* Características de la actividad, justo debajo de la foto y el título. */}
               <div className="mt-3 space-y-3">{BLOCKS.nivelBig}{BLOCKS.experience}</div>
 
+              {/* Fecha, precio y plazas, debajo de las características. */}
+              <div className="mt-3">{BLOCKS.stats}</div>
+
               <div className="mt-3 space-y-3 text-foreground">
                 {BLOCKS.descripcion}
                 {BLOCKS.detalle}
               </div>
-              <div className="mt-3">{BLOCKS.stats}</div>
               <div key={String(open)} className="mt-3 border-t border-border">
                 {sheet.meetingPoint && <ActivitySection title="Punto de encuentro" icon={MapPin}>{BLOCKS.meeting}</ActivitySection>}
                 {slides.filter((s) => !['portada', 'detalle', 'dudas', 'nivel'].includes(s.key)).map((s) => (
