@@ -25,6 +25,16 @@ export function googleMapsUrl(text: string): string {
 
 export type MapsTarget = { name: string | null; latitude: number | null; longitude: number | null };
 
+/** Mapa compacto del punto conocido; nunca busca una URL corta como si fuera un lugar. */
+export function meetingPointEmbedUrl(text: string, target?: MapsTarget | null): string | null {
+  const url = extractUrl(text);
+  const resolved = target ?? (url && !isShortMapLink(url) ? parseMapsUrl(url) : null);
+  const query = resolved?.latitude != null && resolved.longitude != null
+    ? `${resolved.latitude},${resolved.longitude}`
+    : resolved?.name || (url && isShortMapLink(url) ? '' : textWithoutUrl(text));
+  return query ? `https://www.google.com/maps?q=${encodeURIComponent(query)}&z=15&output=embed` : null;
+}
+
 /**
  * Enlace a Apple Maps. Con coordenadas resueltas abre el punto exacto;
  * si no, busca el texto descriptivo (sin la URL pegada).

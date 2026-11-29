@@ -313,7 +313,7 @@ function Description({ blocks, labels = [] }: { blocks: DescBlock[]; labels?: st
   );
 }
 
-/** Punto de encuentro visible, con acceso directo a Google Maps y Apple Maps. */
+/** Punto de encuentro visible, con mapa compacto y un único acceso para llegar. */
 function MeetingSpot({ text }: { text: string }) {
   const target = useMeetingPointTarget(text);
   if (!text.trim()) return null;
@@ -334,7 +334,7 @@ function MeetingSpot({ text }: { text: string }) {
         <MeetingPointActions
           text={text}
           target={target}
-          className="flex min-w-0 flex-wrap justify-end gap-1.5 sm:w-auto sm:shrink-0"
+          className="mt-2 min-w-0 w-full"
         />
       </div>
     </section>

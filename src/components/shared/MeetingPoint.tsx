@@ -1,25 +1,30 @@
 import { MapPin } from 'lucide-react';
-import { appleMapsUrl, canOpenInAppleMaps, googleMapsUrl, textWithoutUrl, type MapsTarget } from '@/lib/meetingPoint';
+import { appleMapsUrl, canOpenInAppleMaps, googleMapsUrl, meetingPointEmbedUrl, textWithoutUrl, type MapsTarget } from '@/lib/meetingPoint';
 import { useMeetingPointTarget } from '@/hooks/useMeetingPointTarget';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
-const BTN_G = 'inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground transition-all duration-300 active:scale-95';
-const BTN_A = 'inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-semibold text-foreground transition-all duration-300 active:scale-95';
-
-/** Botones para abrir el punto de quedada en Google Maps o en Apple Maps. */
+/** Un único acceso al navegador de mapas y una vista compacta del lugar. */
 export function MeetingPointActions({ text, target, className = 'mt-3 flex flex-wrap gap-2' }: { text: string; target?: MapsTarget | null; className?: string }) {
-  // Apple Maps solo sirve con coordenadas o con un nombre legible: si el texto
-  // es solo un enlace de Google y no se ha podido resolver, ese botón no aporta nada.
-  const showApple = canOpenInAppleMaps(text, target);
+  const isAppleDevice = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent));
+  const href = isAppleDevice && canOpenInAppleMaps(text, target) ? appleMapsUrl(text, target) : googleMapsUrl(text);
+  const embedUrl = meetingPointEmbedUrl(text, target);
   return (
-    <div className={className}>
-      <a href={googleMapsUrl(text)} target="_blank" rel="noopener noreferrer" className={BTN_G}>
-        <MapPin className="h-4 w-4" />Abrir en Google Maps
-      </a>
-      {showApple ? (
-        <a href={appleMapsUrl(text, target)} target="_blank" rel="noopener noreferrer" className={BTN_A}>
-          <MapPin className="h-4 w-4" />Abrir en Apple Maps
-        </a>
+    <div className={cn(className, 'flex w-full flex-col items-center gap-2')}>
+      {embedUrl ? (
+        <iframe
+          title="Mapa del punto de encuentro"
+          src={embedUrl}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          className="h-36 w-full rounded-md border border-border bg-muted sm:h-40"
+        />
       ) : null}
+      <Button asChild size="sm" className="normal-case tracking-normal">
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          <MapPin aria-hidden="true" />Cómo llegar
+        </a>
+      </Button>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   canOpenInAppleMaps,
   extractUrl,
   googleMapsUrl,
+  meetingPointEmbedUrl,
   isMeetingPointLabel,
   isShortMapLink,
   parseMapsUrl,
@@ -11,6 +12,21 @@ import {
 } from './meetingPoint';
 
 describe('meetingPoint links', () => {
+  it('centra el mapa en las coordenadas del punto de encuentro', () => {
+    expect(meetingPointEmbedUrl('https://maps.app.goo.gl/abc', { name: 'Parking', latitude: 36.5078654, longitude: -5.0334034 })).toBe(
+      'https://www.google.com/maps?q=36.5078654%2C-5.0334034&z=15&output=embed',
+    );
+  });
+
+  it('no inventa un lugar para enlaces cortos sin resolver', () => {
+    expect(meetingPointEmbedUrl('Punto de encuentro: https://maps.app.goo.gl/abc')).toBeNull();
+  });
+
+  it('muestra el mapa de un lugar descrito sin enlace', () => {
+    expect(meetingPointEmbedUrl('Bar El Puente, Lentegí')).toBe(
+      `https://www.google.com/maps?q=${encodeURIComponent('Bar El Puente, Lentegí')}&z=15&output=embed`,
+    );
+  });
   it('extrae la primera URL http(s) del texto', () => {
     expect(extractUrl('Bar El Puente, Lentegí https://maps.app.goo.gl/abc123 a las 9:00')).toBe('https://maps.app.goo.gl/abc123');
     expect(extractUrl('Bar El Puente, Lentegí')).toBeNull();
