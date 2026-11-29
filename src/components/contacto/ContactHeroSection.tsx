@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, CalendarDays } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { media } from '@/data/media';
 
@@ -92,16 +93,28 @@ export function ContactHeroSection() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3 }}
+            className="flex flex-col items-start gap-4"
           >
-            <Button
-              variant="hero"
-              size="lg"
-              onClick={scrollToPathways}
-              className="gap-3 uppercase tracking-widest group"
-            >
-              Elige qué buscas
-              <ArrowRight className="w-5 h-5 transition-transform duration-300 group-hover:translate-x-1" />
-            </Button>
+            <p className="max-w-lg text-base leading-relaxed text-foreground/80">
+              ¿Buscas una actividad con fecha? Consulta el calendario y reserva tu plaza.
+            </p>
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
+              <Button variant="hero" size="lg" className="gap-3 uppercase tracking-wider" asChild>
+                <Link to="/calendario">
+                  <CalendarDays className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  Ver calendario
+                </Link>
+              </Button>
+              <Button
+                variant="heroOutline"
+                size="lg"
+                onClick={scrollToPathways}
+                className="gap-3 uppercase tracking-wider group"
+              >
+                Elige qué buscas
+                <ArrowRight className="w-5 h-5 transition-transform duration-300 group-hover:translate-x-1" />
+              </Button>
+            </div>
           </motion.div>
         </div>
       </div>
