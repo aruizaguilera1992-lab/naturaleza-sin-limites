@@ -1,0 +1,2 @@
+CREATE POLICY "Admins read dossier authorizations" ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'dossier-authorizations' AND (select public.has_role((select auth.uid()), 'admin')));
+CREATE POLICY "Admins delete dossier authorizations" ON storage.objects FOR DELETE TO authenticated USING (bucket_id = 'dossier-authorizations' AND (select public.has_role((select auth.uid()), 'admin')));

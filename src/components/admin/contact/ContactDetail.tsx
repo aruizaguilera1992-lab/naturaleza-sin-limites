@@ -1,13 +1,12 @@
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Mail, MessageCircle, MoreHorizontal, Phone, Sparkles } from "lucide-react";
+import { Mail, MessageCircle, MoreHorizontal, Phone } from "lucide-react";
 import { contactChannels, mailtoLink, telLink, whatsappLink } from "@/lib/crmContact";
 import { followUpBucket } from "@/lib/crmFollowUp";
-import { ProposalPanel, defaultProposalMessage, type CrmContact } from "@/components/admin/ContactCrmPanel";
+import { type CrmContact } from "@/components/admin/ContactCrmPanel";
 
 type Props = {
   contact: CrmContact & { created_at: string; next_action_at?: string | null };
@@ -24,8 +23,6 @@ type Props = {
   renderTitle: (name: string) => ReactNode;
   /** Pestaña inicial al montar (por defecto «ficha»). */
   initialTab?: ContactTab;
-  /** Abre una ficha privada nueva ya rellena con este cliente. */
-  onCreateSheet?: () => void;
 };
 
 export type ContactTab = "ficha" | "seguimiento" | "reservas" | "notas";
@@ -38,9 +35,6 @@ const TABS = [["ficha", "Ficha"], ["seguimiento", "Seguimiento"], ["reservas", "
  */
 export function ContactDetail(p: Props) {
   const c = p.contact;
-  const [proposalOpen, setProposalOpen] = useState(false);
-  // Vive aquí (no en el diálogo) para conservar el mensaje al cerrar/abrir.
-  const [message, setMessage] = useState(() => defaultProposalMessage(c));
   const ch = contactChannels(c);
   const greet = `Hola ${c.nombre.split(" ")[0]}, soy Antonio de Naturaleza Sin Límites.`;
   const wa = whatsappLink(ch.phone, greet), tel = telLink(ch.phone), mail = mailtoLink(ch.email, "Naturaleza Sin Límites", greet);
@@ -68,8 +62,6 @@ export function ContactDetail(p: Props) {
           {tel && <Button asChild size="sm" variant="outline"><a href={tel} aria-label="Llamar"><Phone className="h-4 w-4" /><span className="hidden sm:inline">Llamar</span></a></Button>}
           {mail && <Button asChild size="sm" variant="outline"><a href={mail} target="_blank" rel="noopener noreferrer" aria-label="Email"><Mail className="h-4 w-4" /><span className="hidden sm:inline">Email</span></a></Button>}
           {!wa && !tel && !mail && <span className="text-xs text-muted-foreground">Sin teléfono ni email válidos</span>}
-          <Button size="sm" onClick={() => setProposalOpen(true)}><Sparkles className="h-4 w-4" />Preparar propuesta</Button>
-          {p.onCreateSheet && <Button size="sm" variant="outline" onClick={p.onCreateSheet}>Crear ficha privada</Button>}
           <Popover>
             <PopoverTrigger asChild>
               <Button size="sm" variant="ghost" className="ml-auto" aria-label="Opciones administrativas"><MoreHorizontal className="h-4 w-4" /></Button>
@@ -94,15 +86,6 @@ export function ContactDetail(p: Props) {
         <TabsContent value="notas" forceMount className="data-[state=inactive]:hidden">{p.notas}</TabsContent>
       </Tabs>
 
-      <Dialog open={proposalOpen} onOpenChange={setProposalOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Preparar propuesta</DialogTitle>
-            <DialogDescription>Sugerencias del catálogo y mensaje para {c.nombre}.</DialogDescription>
-          </DialogHeader>
-          <ProposalPanel contact={c} message={message} setMessage={setMessage} onSaved={p.onSaved} />
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

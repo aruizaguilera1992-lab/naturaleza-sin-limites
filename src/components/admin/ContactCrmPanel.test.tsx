@@ -55,3 +55,17 @@ it("saving the classification writes exactly what the admin typed", async () => 
   await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
   expect(update.mock.calls[0][0]).toMatchObject({ desired_dates: "junio", participants: 8 });
 });
+
+it("editing personal data updates the same unique contact instead of creating another", async () => {
+  const eq = vi.fn().mockResolvedValue({ data: null, error: null });
+  const update = vi.fn().mockReturnValue({ eq });
+  api.from.mockImplementation(() => ({ update }));
+  render(<ContactCrmPanel contact={savedContact()} onSaved={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Nombre y apellidos'), { target: { value: 'Silvia Ruiz López' } });
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'silvia.nuevo@example.test' } });
+  fireEvent.change(screen.getByLabelText('Teléfono'), { target: { value: '611222333' } });
+  fireEvent.click(screen.getByRole('button', { name: /Guardar datos/ }));
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+  expect(update.mock.calls[0][0]).toMatchObject({ nombre: 'Silvia Ruiz López', email: 'silvia.nuevo@example.test', phone: '611222333', contacto: 'silvia.nuevo@example.test' });
+  expect(eq).toHaveBeenCalledWith('id', 'contact-fixture');
+});

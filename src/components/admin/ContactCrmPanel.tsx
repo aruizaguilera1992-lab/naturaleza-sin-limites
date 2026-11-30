@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Copy, Loader2, Mail, MessageCircle, Phone, Save, CheckCircle2 } from "lucide-react";
-import { contactChannels, mailtoLink, telLink, whatsappLink } from "@/lib/crmContact";
+import { contactChannels, isValidEmail, normalizePhone, mailtoLink, telLink, whatsappLink } from "@/lib/crmContact";
 import { ContactSuggestions } from "@/components/admin/ContactSuggestions";
 
 export type CrmContact = {
@@ -173,6 +173,11 @@ export function ContactClassificationForm({ contact, onSaved }: { contact: CrmCo
   const set = (k: keyof ReturnType<typeof toForm>, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const save = async () => {
+    const nombre = form.nombre.trim(), email = form.email.trim(), phone = form.phone.trim();
+    if (nombre.length < 2 || (!email && !phone) || (email && !isValidEmail(email)) || (phone && !normalizePhone(phone))) {
+      toast({ title: "Revisa los datos personales", description: "Indica el nombre y al menos un email o teléfono válido.", variant: "destructive" });
+      return;
+    }
     const participants = form.participants.trim() ? Number(form.participants) : null;
     if (participants !== null && (!Number.isInteger(participants) || participants < 1 || participants > 500)) {
       toast({ title: "Participantes no válido", description: "Escribe un número entero.", variant: "destructive" });
@@ -180,6 +185,10 @@ export function ContactClassificationForm({ contact, onSaved }: { contact: CrmCo
     }
     setSaving(true);
     const { error } = await supabase.from("contact_submissions").update({
+      nombre,
+      email: email || null,
+      phone: phone || null,
+      contacto: email || phone,
       pipeline_stage: form.pipeline_stage || "nuevo",
       priority: form.priority || null,
       client_type: form.client_type || null,
@@ -193,12 +202,21 @@ export function ContactClassificationForm({ contact, onSaved }: { contact: CrmCo
     }).eq("id", contact.id);
     setSaving(false);
     if (error) return toast({ title: "No se pudo guardar", description: error.message, variant: "destructive" });
-    toast({ title: "Clasificación guardada" });
+    toast({ title: "Datos del cliente guardados" });
     onSaved();
   };
 
   return (
-    <section aria-labelledby="crm-class" className="border-t border-border pt-5">
+    <section aria-labelledby="crm-personal" className="space-y-5">
+      <div>
+        <h3 id="crm-personal" className="font-heading text-sm font-semibold uppercase tracking-wide text-foreground">Datos personales</h3>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="sm:col-span-2">{txt("Nombre y apellidos", "nombre")}</div>
+          {txt("Email", "email", "email")}
+          {txt("Teléfono", "phone", "tel")}
+        </div>
+      </div>
+      <div className="border-t border-border pt-5">
       <h3 id="crm-class" className="font-heading text-sm font-semibold uppercase tracking-wide text-foreground">Datos para preparar la actividad</h3>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {sel("Etapa comercial", "pipeline_stage", false)}
@@ -208,6 +226,7 @@ export function ContactClassificationForm({ contact, onSaved }: { contact: CrmCo
         {sel("Experiencia", "experience_level")}
         {sel("Tipo de cliente", "client_type")}
         {sel("Prefiere", "contact_preference")}
+      </div>
       </div>
       <Button className="mt-3" size="sm" onClick={save} disabled={saving}>
         {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}Guardar datos
@@ -235,14 +254,18 @@ export function ContactClassificationForm({ contact, onSaved }: { contact: CrmCo
     return (
       <div>
         <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-        <Input id={id} type={type} className="mt-1" value={form[key]} onChange={(e) => set(key, e.target.value)} maxLength={300} />
+        <Input id={id} type={type} className="mt-1" value={form[key]} onChange={(e) => set(key, e.target.value)} maxLength={key === 'nombre' ? 120 : key === 'email' ? 150 : key === 'phone' ? 30 : 300} />
       </div>
     );
   }
 }
 
 function toForm(c: CrmContact) {
+  const channels = contactChannels(c);
   return {
+    nombre: c.nombre,
+    email: c.email ?? channels.email ?? "",
+    phone: c.phone ?? channels.phone ?? "",
     pipeline_stage: c.pipeline_stage ?? "nuevo",
     priority: c.priority ?? "",
     client_type: c.client_type ?? "",

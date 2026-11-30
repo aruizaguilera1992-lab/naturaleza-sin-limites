@@ -1524,22 +1524,13 @@ export default function Admin() {
               <ContactDetail
                 key={c.id}
                 initialTab={contactTab}
-                onCreateSheet={() => { setSelectedId(null); setFocusSheet(null); setSheetPrefill({ bookingId: "", activity: c.interes ?? "", date: null, people: c.personas ?? null, level: null, name: c.nombre, email: c.email ?? (c.contacto.includes("@") ? c.contacto : null), phone: c.phone ?? null, message: c.mensaje ?? null }); setTab("events"); }}
                 contact={c as unknown as CrmContact & { created_at: string }}
                 stageLabel={STAGE_LABEL[(c as unknown as CrmContact).pipeline_stage ?? "nuevo"] ?? "Nuevo"}
                 receivedLabel={`recibido el ${formatDate(c.created_at)}`}
                 statusBadge={<StatusBadge status={c.status} />}
                 renderTitle={(n) => <SheetTitle className="font-heading text-2xl text-foreground">{n}</SheetTitle>}
                 onSaved={onCrmSaved}
-                ficha={<>
-                    {c.mensaje && (
-                      <div className="mt-2">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">Lo que escribió</p>
-                        <p className="mt-1 whitespace-pre-line rounded-lg bg-background/60 p-3 text-sm text-foreground">{c.mensaje}</p>
-                      </div>
-                    )}
-                    <ContactClassificationForm key={`crm-${c.id}`} contact={c as unknown as CrmContact} onSaved={onCrmSaved} />
-                </>}
+                ficha={<ContactClassificationForm key={`crm-${c.id}`} contact={c as unknown as CrmContact} onSaved={onCrmSaved} />}
                 seguimiento={<>
                     <ContactFollowUp key={`fu-${c.id}-${c.next_action_at ?? ""}`} contactId={c.id} nextAction={c.next_action ?? null} nextActionAt={c.next_action_at ?? null} refreshKey={crmTick} onSaved={onCrmSaved} />
                     <ContactCommunicationLog key={`log-${c.id}`} contactId={c.id} onSaved={onCrmSaved} />

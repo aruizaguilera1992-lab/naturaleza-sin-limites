@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { defaultDossier, lines, safeWhatsappGroup, syncDossier, EXTRA_OPTIONS, type DossierSource, whatsappDossierText, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
+import { defaultDossier, isFerrata, lines, safeWhatsappGroup, syncDossier, EXTRA_OPTIONS, type DossierSource, whatsappDossierText, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
 
 interface Props { booking: { id: string; activity: string; name?: string | null; email?: string | null; phone?: string | null; contact: string; status: string; paid_amount_cents?: number | null; event_id?: string | null }; defaultRules?: string | null }
 type Row = { id: string; token: string; status: string; content: DossierContent; participants: DossierParticipant[]; sent_at: string | null; completed_at: string | null };
@@ -20,24 +20,31 @@ export function DossierPanel({ booking, defaultRules }: Props) {
   const [extraText, setExtraText] = useState((c.extras ?? []).filter((x) => !EXTRA_OPTIONS.includes(x)).join('\n'));
   const apply = (next: DossierContent) => { setC(next); setNeeds(next.needs.join('\n')); setRules(next.rules.join('\n')); setExtraText((next.extras ?? []).filter((x) => !EXTRA_OPTIONS.includes(x)).join('\n')); };
   const paid = !!booking.paid_amount_cents || booking.status === 'confirmada';
+  const ferrata = c.ferrata === true || isFerrata(booking.activity) || src?.discipline === 'ferratas';
+  const downloadAuthorization = async (p: DossierParticipant) => {
+    if (!row || !p.authorization) return;
+    const { data, error } = await supabase.functions.invoke('dossier-authorization', { body: { dossierId: row.id, path: p.authorization.path } });
+    if (error || !data?.url) { toast.error('No se pudo abrir la autorización'); return; }
+    window.open(data.url, '_blank', 'noopener,noreferrer');
+  };
 
   useEffect(() => {
     let alive = true;
     (async () => {
       const [{ data }, ev, sh] = await Promise.all([
         supabase.from('activity_dossiers').select('id, token, status, content, participants, sent_at, completed_at').eq('booking_id', booking.id),
-        booking.event_id ? supabase.from('activity_events').select('title, starts_at, meeting_point_public, meeting_point_private, rules, steps, whatsapp_group_url, catalog_snapshot').eq('id', booking.event_id).maybeSingle() : Promise.resolve({ data: null }),
+        booking.event_id ? supabase.from('activity_events').select('category, title, starts_at, meeting_point_public, meeting_point_private, rules, steps, whatsapp_group_url, catalog_snapshot').eq('id', booking.event_id).maybeSingle() : Promise.resolve({ data: null }),
         supabase.from('activity_sheets').select('content').eq('booking_id', booking.id).limit(1),
       ]);
       if (!alive) return;
-      const e = ev.data as { title?: string; starts_at?: string; meeting_point_public?: string | null; meeting_point_private?: string | null; rules?: string | null; steps?: string | null; catalog_snapshot?: Record<string, unknown> | null } | null;
+      const e = ev.data as { category?: string; title?: string; starts_at?: string; meeting_point_public?: string | null; meeting_point_private?: string | null; rules?: string | null; steps?: string | null; catalog_snapshot?: Record<string, unknown> | null } | null;
       const sc = ((Array.isArray(sh.data) ? sh.data[0] : null)?.content ?? null) as Record<string, unknown> | null;
       const cat = (e?.catalog_snapshot ?? {}) as Record<string, unknown>;
       const arr = (v: unknown) => (Array.isArray(v) ? (v as string[]) : null);
       const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
       const source: DossierSource | null = e
-        ? { title: e.title, startsAt: e.starts_at, meetingPoint: e.meeting_point_private || e.meeting_point_public, steps: e.steps || str(cat.steps), rules: e.rules || str(cat.rules) || defaultRules, bring: arr(cat.bring), includes: arr(cat.includes), duration: str(cat.duration), whatsappGroup: str((e as { whatsapp_group_url?: string | null }).whatsapp_group_url) }
-        : sc ? { title: str(sc.title), meetingPoint: str(sc.meetingPoint), steps: str(sc.steps), rules: str(sc.rules) || defaultRules, bring: arr(sc.bring), includes: arr(sc.includes), duration: str(sc.duration), whatsappGroup: str(sc.whatsappGroup) }
+        ? { discipline: e.category, title: e.title, startsAt: e.starts_at, meetingPoint: e.meeting_point_private || e.meeting_point_public, steps: e.steps || str(cat.steps), rules: e.rules || str(cat.rules) || defaultRules, bring: arr(cat.bring), includes: arr(cat.includes), duration: str(cat.duration), whatsappGroup: str((e as { whatsapp_group_url?: string | null }).whatsapp_group_url) }
+        : sc ? { discipline: str(sc.discipline), title: str(sc.title), meetingPoint: str(sc.meetingPoint), steps: str(sc.steps), rules: str(sc.rules) || defaultRules, bring: arr(sc.bring), includes: arr(sc.includes), duration: str(sc.duration), whatsappGroup: str(sc.whatsappGroup) }
         : null;
       setSrc(source);
       const r = (Array.isArray(data) ? data[0] : data) as unknown as Row | undefined;
@@ -48,7 +55,7 @@ export function DossierPanel({ booking, defaultRules }: Props) {
   }, [booking.id]);
 
   const toggleExtra = (x: string, on: boolean) => setC({ ...c, extras: on ? [...(c.extras ?? []), x] : (c.extras ?? []).filter((y) => y !== x) });
-  const content = (): DossierContent => ({ ...c, whatsappGroup: safeWhatsappGroup(c.whatsappGroup) ?? '', needs: lines(needs), rules: lines(rules), schedule: c.schedule.filter((s) => s.label.trim()), extras: [...(c.extras ?? []).filter((x) => EXTRA_OPTIONS.includes(x)), ...lines(extraText)] });
+  const content = (): DossierContent => ({ ...c, ferrata, whatsappGroup: safeWhatsappGroup(c.whatsappGroup) ?? '', needs: lines(needs), rules: lines(rules), schedule: c.schedule.filter((s) => s.label.trim()), extras: [...(c.extras ?? []).filter((x) => EXTRA_OPTIONS.includes(x)), ...lines(extraText)] });
   const save = async (): Promise<Row | null> => {
     setBusy(true);
     const payload = { booking_id: booking.id, content: content() as never };
@@ -99,6 +106,7 @@ export function DossierPanel({ booking, defaultRules }: Props) {
         <label className="block text-sm font-medium text-foreground">Qué necesitas (uno por línea)<Textarea className="mt-1" rows={4} value={needs} onChange={(e) => setNeeds(e.target.value)} /></label>
         <label className="block text-sm font-medium text-foreground">Normas de participación (una por línea)<Textarea className="mt-1" rows={4} value={rules} onChange={(e) => setRules(e.target.value)} /></label>
         <label className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" checked={c.canyoning} onChange={(e) => setC({ ...c, canyoning: e.target.checked })} />Pedir medidas de neopreno y escarpines</label>
+        {ferrata && <p className="text-sm text-primary">Incluye ficha de medidas de vía ferrata y autorización firmada para menores.</p>}
         <div>
           <p className="mb-2 text-sm font-medium text-foreground">Material que puede pedir el cliente</p>
           <div className="flex flex-wrap gap-x-4 gap-y-2">{EXTRA_OPTIONS.map((x) => (
@@ -117,9 +125,10 @@ export function DossierPanel({ booking, defaultRules }: Props) {
         <div className="mt-5 overflow-x-auto">
           <p className="mb-2 text-sm font-medium text-foreground">Participantes registrados para el seguro</p>
           <table className="w-full text-left text-xs text-foreground">
-            <thead className="text-muted-foreground"><tr><th className="p-1">Nombre</th><th className="p-1">DNI/NIE</th><th className="p-1">Nacimiento</th><th className="p-1">Teléfono</th><th className="p-1">Emergencia</th><th className="p-1">Salud</th>{c.canyoning && <><th className="p-1">Medidas</th><th className="p-1">Neopreno</th><th className="p-1">Escarpín</th></>}<th className="p-1">Pide</th></tr></thead>
+            <thead className="text-muted-foreground"><tr><th className="p-1">Nombre</th><th className="p-1">DNI/NIE</th><th className="p-1">Nacimiento</th><th className="p-1">Teléfono</th><th className="p-1">Emergencia</th><th className="p-1">Salud</th>{ferrata && <><th className="p-1">Ficha de medidas</th><th className="p-1">Menores</th></>}{c.canyoning && <><th className="p-1">Medidas</th><th className="p-1">Neopreno</th><th className="p-1">Escarpín</th></>}<th className="p-1">Pide</th></tr></thead>
             <tbody>{row.participants.map((p, i) => (
               <tr key={i} className="border-t border-border"><td className="p-1">{p.fullName}</td><td className="p-1">{p.docId}</td><td className="p-1">{p.birthDate}</td><td className="p-1">{p.phone}</td><td className="p-1">{p.emergencyName} · {p.emergencyPhone}</td><td className="p-1">{p.health || '—'}</td>
+                {ferrata && <><td className="p-1">{[p.participantType === 'adult' ? 'Adulto' : p.participantType === 'minor' ? 'Menor' : '', p.heightCm && `Estatura: ${p.heightCm} cm`, p.weightKg && `Peso: ${p.weightKg} kg`, p.waistCm && `Cintura: ${p.waistCm} cm`, p.headCm && `Cabeza: ${p.headCm} cm`].filter(Boolean).join(' · ') || 'Pendiente'}</td><td className="p-1">{p.participantType === 'minor' ? <><p>{p.minorAge} años · {p.guardianName}</p>{p.authorization ? <Button type="button" size="sm" variant="outline" onClick={() => { void downloadAuthorization(p); }}>Ver autorización</Button> : 'Autorización pendiente'}</> : '—'}</td></>}
                 {c.canyoning && <><td className="p-1">{[p.heightCm && `${p.heightCm} cm`, p.weightKg && `${p.weightKg} kg`, p.chestCm && `pecho ${p.chestCm}`, p.waistCm && `cintura ${p.waistCm}`, p.hipCm && `cadera ${p.hipCm}`, p.footEu && `pie ${p.footEu}`].filter(Boolean).join(' · ')}</td><td className="p-1">{p.wetsuitSize || 'Asignar'}</td><td className="p-1">{p.bootieSize || 'Asignar'}</td></>}<td className="p-1">{[...(p.extras ?? []), p.extrasNote].filter(Boolean).join(' · ') || '—'}</td></tr>
             ))}</tbody>
           </table>

@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { suggestWetsuit, suggestBootie, participantErrors, isCanyoning, SELAND_WETSUIT, SELAND_BOOTIES } from './activityDossier';
+import { suggestWetsuit, suggestBootie, participantErrors, ferrataParticipantErrors, isFerrata, isCanyoning, SELAND_WETSUIT, SELAND_BOOTIES, type DossierParticipant } from './activityDossier';
 const ok = { fullName: 'Ana López', docId: '12345678Z', birthDate: '1990-01-01', phone: '600000000', emergencyName: 'Luis', emergencyPhone: '611111111' };
+const adult: DossierParticipant = { ...ok, participantType: 'adult', heightCm: 170, weightKg: 65, waistCm: 80, headCm: 56 };
+describe('ficha de medidas de ferratas', () => {
+  it('solo activa la ficha para ferratas', () => { expect(isFerrata('Vía Ferrata El Chorro')).toBe(true); expect(isFerrata('Espeleología')).toBe(false); });
+  it('un adulto no necesita edad ni tutor ni autorización', () => { expect(ferrataParticipantErrors(adult)).toEqual([]); });
+  it('pide los cuatro datos de medidas', () => { expect(ferrataParticipantErrors({ ...adult, heightCm: null, weightKg: null, waistCm: null, headCm: null })).toEqual(['Estatura', 'Peso', 'Contorno de cintura', 'Contorno de cabeza']); });
+  it('un menor requiere edad inferior a 18 años', () => { expect(ferrataParticipantErrors({ ...adult, participantType: 'minor', minorAge: 18, guardianName: 'Tutor Ejemplo', authorization: { path: 'private/file.pdf', name: 'firma.pdf' } })).toEqual(['Edad del menor (menos de 18 años)']); });
+  it('un menor debe identificar a su tutor legal', () => { expect(ferrataParticipantErrors({ ...adult, participantType: 'minor', minorAge: 14, authorization: { path: 'private/file.pdf', name: 'firma.pdf' } })).toEqual(['Nombre y apellidos del tutor/a legal']); });
+  it('un menor debe adjuntar autorización firmada', () => { expect(ferrataParticipantErrors({ ...adult, participantType: 'minor', minorAge: 14, guardianName: 'Tutor Ejemplo' })).toEqual(['Autorización firmada']); });
+  it('admite los datos completos de un menor', () => { expect(ferrataParticipantErrors({ ...adult, participantType: 'minor', minorAge: 14, guardianName: 'Tutor Ejemplo', authorization: { path: 'private/file.pdf', name: 'firma.pdf' } })).toEqual([]); });
+});
 describe('dossier', () => {
   it('talla SELAND según tabla oficial', () => {
     expect(SELAND_WETSUIT.length).toBe(33);
@@ -32,6 +42,9 @@ describe('dossier', () => {
 
 import { syncDossier as _sync, defaultDossier as _dd } from './activityDossier';
 describe('syncDossier', () => {
+  it('activa medidas de ferratas por disciplina aunque el nombre no la mencione', () => {
+    expect(_sync(_dd('El Chorro'), { discipline: 'ferratas', title: 'El Chorro' }).ferrata).toBe(true);
+  });
   it('usa pasos, material y normas de la salida y el catálogo', () => {
     const out = _sync({ ..._dd('Barranquismo'), extras: ['Mochila'] }, { steps: 'Rápel\nPozas', rules: 'Casco siempre', bring: ['Bañador'], meetingPoint: 'Lentegí', duration: '4 h', startsAt: '2026-06-01T07:00:00Z' });
     expect(out.schedule[0]).toEqual({ time: '09:00', label: 'Quedada en el punto de encuentro: Lentegí' });

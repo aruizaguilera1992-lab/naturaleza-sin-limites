@@ -1,9 +1,19 @@
 # Roadmap
 
 ## Dossier de ferratas: ficha de medidas (30/11/2026)
-- [ ] Añadir medidas por participante y datos del tutor para menores, sin duplicar el nombre del registro del seguro.
-- [ ] Adjuntar autorización firmada de forma privada y mostrar medidas y descarga en el panel.
-- [ ] Verificar reglas, guardado y lectura del formulario.
+- [x] Añadir medidas por participante y datos del tutor para menores, sin duplicar el nombre del registro del seguro.
+- [x] Adjuntar autorización firmada de forma privada y mostrar medidas y descarga en el panel.
+- [x] Verificar reglas, guardado y reapertura real con adulto y menor; descarga privada comprobada y datos ficticios retirados.
+
+## Contactos: retirar acciones señaladas (30/11/2026)
+- [x] Retirar «Preparar propuesta» y «Crear ficha privada» de la ficha del contacto, sin eliminar la gestión de fichas en Actividades.
+
+## Contactos: perfil personal editable (30/11/2026)
+- [x] Mostrar y editar nombre, email y teléfono en «Ficha», manteniendo el mismo contacto sin fusionar coincidencias.
+- [x] Verificar el guardado y la reapertura en el panel con contacto ficticio, conservando el mismo identificador.
+
+## Contactos: retirar bloque de mensaje (30/11/2026)
+- [x] Quitar «Lo que escribió» de la pestaña Ficha sin borrar el mensaje original guardado.
 
 ## Fichas públicas y privadas: lectura plegable (27/11/2026)
 - [x] Mostrar los apartados detallados plegados, conservando presentación, fotos y reserva visibles.
