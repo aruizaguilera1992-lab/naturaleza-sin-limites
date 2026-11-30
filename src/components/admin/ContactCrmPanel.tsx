@@ -264,8 +264,8 @@ function toForm(c: CrmContact) {
   const channels = contactChannels(c);
   return {
     nombre: c.nombre,
-    email: c.email ?? channels.email ?? "",
-    phone: c.phone ?? channels.phone ?? "",
+    email: c.email?.trim() || channels.email || "",
+    phone: c.phone?.trim() || channels.phone || "",
     pipeline_stage: c.pipeline_stage ?? "nuevo",
     priority: c.priority ?? "",
     client_type: c.client_type ?? "",

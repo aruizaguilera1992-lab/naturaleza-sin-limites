@@ -1,5 +1,9 @@
 # Roadmap
 
+## Contactos: sincronizar datos personales (30/11/2026)
+- [x] Recuperar email y teléfono del dato de contacto histórico cuando sus campos estén vacíos, sin sobrescribir valores existentes ni fusionar clientes; rellenados los dos teléfonos históricos pendientes.
+- [x] Comprobar lectura en ficha real y guardado/conservación de cambios sin guardar con 9 pruebas.
+
 ## Dossier de ferratas: ficha de medidas (30/11/2026)
 - [x] Añadir medidas por participante y datos del tutor para menores, sin duplicar el nombre del registro del seguro.
 - [x] Adjuntar autorización firmada de forma privada y mostrar medidas y descarga en el panel.
