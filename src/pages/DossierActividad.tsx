@@ -7,8 +7,8 @@ import { Footer } from '@/components/Footer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
-import { participantErrors, ferrataParticipantErrors, isFerrata, safeWhatsappGroup, suggestBootie, suggestWetsuit, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
-import { FerrataMeasurements } from '@/components/shared/FerrataMeasurements';
+import { participantErrors, ferrataParticipantErrors, canyoningParticipantErrors, isFerrata, safeWhatsappGroup, suggestBootie, suggestWetsuit, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
+import { ParticipantMeasurements } from '@/components/shared/ParticipantMeasurements';
 
 const blank = (): DossierParticipant => ({ fullName: '', docId: '', birthDate: '', phone: '', emergencyName: '', emergencyPhone: '', health: '' });
 type Data = { content: DossierContent; status: string; participants: DossierParticipant[]; activity: string; date: string | null; people: string | null };
@@ -22,6 +22,8 @@ export default function DossierActividad() {
   const [msg, setMsg] = useState<string | null>(null); const [done, setDone] = useState(false); const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<number | null>(null);
   const ferrata = !!d && (d.content.ferrata === true || isFerrata(d.activity));
+  const canyoning = d?.content.canyoning === true;
+  const measurements = ferrata || canyoning;
   const whatsappGroup = safeWhatsappGroup(d?.content.whatsappGroup);
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export default function DossierActividad() {
     finally { setUploading(null); }
   };
   const submit = async () => {
-    const errs = ps.map((p) => [...participantErrors(p), ...(ferrata ? ferrataParticipantErrors(p) : [])]).map((e, i) => (e.length ? `Participante ${i + 1}: ${e.join(', ')}` : '')).filter(Boolean);
+    const errs = ps.map((p) => [...participantErrors(p), ...(canyoning ? canyoningParticipantErrors(p) : ferrata ? ferrataParticipantErrors(p) : [])]).map((e, i) => (e.length ? `Participante ${i + 1}: ${e.join(', ')}` : '')).filter(Boolean);
     if (errs.length) { setMsg(`Revisa: ${errs.join(' · ')}`); return; }
     if (!rulesOk || !rgpd) { setMsg('Acepta las normas y el tratamiento de datos para el seguro.'); return; }
     setBusy(true); setMsg(null);
@@ -78,19 +80,15 @@ export default function DossierActividad() {
             <div className="rounded-xl border border-border bg-card p-5"><h2 className="mb-3 font-heading text-lg font-semibold text-foreground">Qué necesitas</h2><ul className="list-disc space-y-1 pl-5 text-foreground">{d.content.needs.map((n, i) => <li key={i}>{n}</li>)}</ul></div>
             <div className="rounded-xl border border-border bg-card p-5"><h2 className="mb-3 font-heading text-lg font-semibold text-foreground">Normas de participación</h2><ul className="list-disc space-y-1 pl-5 text-foreground">{d.content.rules.map((n, i) => <li key={i}>{n}</li>)}</ul></div>
           </section>
-          <section className="rounded-lg border border-border bg-card p-5"><h2 className="font-heading text-lg font-semibold text-foreground">{ferrata ? 'Ficha de medidas · Vía ferrata' : 'Registro para el seguro de responsabilidad'}</h2>
-            {ferrata && <><p className="mt-1 font-heading text-sm text-primary">Naturaleza Sin Límites</p><p className="mt-2 text-sm text-muted-foreground">Rellena una ficha por cada participante, adulto o menor. Estas medidas nos ayudan a preparar el equipo y valorar si el recorrido se adapta a cada persona.</p></>}
-            {d.content.canyoning && <p className="mt-1 text-sm text-muted-foreground">Incluye tus medidas para preparar neopreno y escarpines SELAND.</p>}
+          <section className="rounded-lg border border-border bg-card p-5"><h2 className="font-heading text-lg font-semibold text-foreground">{canyoning ? 'Ficha de medidas · Barranquismo' : ferrata ? 'Ficha de medidas · Vía ferrata' : 'Registro para el seguro de responsabilidad'}</h2>
+            {measurements && <><p className="mt-1 font-heading text-sm text-primary">Naturaleza Sin Límites</p><p className="mt-2 text-sm text-muted-foreground">Rellena una ficha por cada participante, adulto o menor. Estas medidas nos ayudan a preparar el equipo y valorar si el recorrido se adapta a cada persona.</p></>}
             <div className="mt-4 space-y-5">{ps.map((_, i) => (
               <fieldset key={i} disabled={uploading !== null || busy} className="min-w-0 rounded-lg border border-border p-4"><legend className="px-2 font-heading text-sm font-semibold text-primary">Participante {i + 1}</legend>
                 {f(i, 'fullName', 'Nombre y apellidos')}
-                {ferrata && <FerrataMeasurements participant={ps[i]} index={i} update={(key, value) => upd(i, key, value)} attach={(file) => { void attach(i, file); }} uploading={uploading === i} />}
-                {ferrata && <h3 className="mb-3 mt-5 text-sm font-semibold text-foreground">Datos para el seguro de responsabilidad</h3>}
+                {measurements && <ParticipantMeasurements canyoning={canyoning} participant={ps[i]} index={i} update={(key, value) => upd(i, key, value)} attach={(file) => { void attach(i, file); }} uploading={uploading === i} />}
+                {measurements && <h3 className="mb-3 mt-5 text-sm font-semibold text-foreground">Datos para el seguro de responsabilidad</h3>}
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">{f(i, 'docId', 'DNI/NIE o pasaporte')}{f(i, 'birthDate', 'Fecha de nacimiento', 'date')}{f(i, 'phone', 'Teléfono', 'tel')}{f(i, 'emergencyName', 'Contacto de emergencia')}{f(i, 'emergencyPhone', 'Teléfono de emergencia', 'tel')}</div>
                 <div className="mt-3">{f(i, 'health', 'Salud relevante: alergias, lesiones, medicación (opcional)')}</div>
-                {d.content.canyoning && <label className="mt-3 block text-sm text-foreground">Tabla de neopreno<select className="mt-1 block h-10 w-full rounded-md border border-input bg-background px-3" value={ps[i].sizeGroup ?? ''} onChange={(e) => upd(i, 'sizeGroup', e.target.value)}><option value="">Elige</option><option value="nino">Niño</option><option value="hombre">Hombre</option><option value="mujer">Mujer</option></select></label>}
-                {d.content.canyoning && ps[i].wetsuitSize && <p className="mt-2 text-sm text-primary">Talla de neopreno SELAND sugerida: <strong>{ps[i].wetsuitSize}</strong></p>}
-                {d.content.canyoning && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{f(i, 'heightCm', 'Altura (cm)', 'number')}{f(i, 'weightKg', 'Peso (kg)', 'number')}{f(i, 'chestCm', 'Pecho (cm)', 'number')}{f(i, 'waistCm', 'Cintura (cm)', 'number')}{f(i, 'hipCm', 'Cadera (cm)', 'number')}{f(i, 'footEu', 'Nº de pie (EU)', 'number')}</div>}
                 {<div className="mt-3"><p className="text-sm font-medium text-foreground">¿Necesitas algo más?</p>
                   {(d.content.extras?.length ?? 0) > 0 && <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{(d.content.extras ?? []).map((x) => <label key={x} className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" checked={(ps[i].extras ?? []).includes(x)} onChange={(e) => setPs(ps.map((p, j) => (j === i ? { ...p, extras: e.target.checked ? [...(p.extras ?? []), x] : (p.extras ?? []).filter((y) => y !== x) } : p)))} />{x}</label>)}</div>}
                   <div className="mt-2">{f(i, 'extrasNote', 'Otra necesidad (opcional)')}</div></div>}

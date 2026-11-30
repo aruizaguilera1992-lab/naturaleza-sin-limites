@@ -1,4 +1,7 @@
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+export function supportsDossierAuthorization(content: { ferrata?: boolean; canyoning?: boolean } | null, activity: string): boolean {
+  return content?.ferrata === true || content?.canyoning === true || /ferrata|barran|cañon|canyon/i.test(activity);
+}
 export function authorizationExtension(type: string, bytes: Uint8Array): string | null {
   if (type === 'application/pdf' && String.fromCharCode(...bytes.slice(0, 5)) === '%PDF-') return 'pdf';
   if (type === 'image/jpeg' && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return 'jpg';

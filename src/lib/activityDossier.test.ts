@@ -1,7 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { suggestWetsuit, suggestBootie, participantErrors, ferrataParticipantErrors, isFerrata, isCanyoning, SELAND_WETSUIT, SELAND_BOOTIES, type DossierParticipant } from './activityDossier';
+import { suggestWetsuit, suggestBootie, participantErrors, ferrataParticipantErrors, canyoningParticipantErrors, isFerrata, isCanyoning, SELAND_WETSUIT, SELAND_BOOTIES, type DossierParticipant } from './activityDossier';
 const ok = { fullName: 'Ana López', docId: '12345678Z', birthDate: '1990-01-01', phone: '600000000', emergencyName: 'Luis', emergencyPhone: '611111111' };
 const adult: DossierParticipant = { ...ok, participantType: 'adult', heightCm: 170, weightKg: 65, waistCm: 80, headCm: 56 };
+const canyonAdult: DossierParticipant = { ...adult, chestCm: 95, hipCm: 96, footEu: 42, sizeGroup: 'hombre' };
+describe('ficha de medidas de barranquismo', () => {
+  it('un adulto con todas las medidas no necesita tutor ni autorización', () => { expect(canyoningParticipantErrors(canyonAdult)).toEqual([]); });
+  it('requiere pecho, cadera y número de pie para el equipo de barranquismo', () => { expect(canyoningParticipantErrors({ ...canyonAdult, chestCm: null, hipCm: null, footEu: null })).toEqual(['Contorno de pecho', 'Contorno de cadera', 'Número de pie']); });
+  it('requiere la tabla SELAND sin inferirla del tipo de participante', () => { expect(canyoningParticipantErrors({ ...canyonAdult, sizeGroup: '' })).toEqual(['Tabla de neopreno']); });
+  it('requiere las medidas de casco y arnés además del neopreno', () => { expect(canyoningParticipantErrors({ ...canyonAdult, headCm: null, waistCm: null })).toEqual(['Contorno de cintura', 'Contorno de cabeza']); });
+  it('un menor de barranquismo requiere autorización firmada', () => { expect(canyoningParticipantErrors({ ...canyonAdult, participantType: 'minor', minorAge: 14, guardianName: 'Tutor Ejemplo' })).toEqual(['Autorización firmada']); });
+  it('un menor requiere tutor identificado', () => { expect(canyoningParticipantErrors({ ...canyonAdult, participantType: 'minor', minorAge: 14, authorization: { path: 'private/file.pdf', name: 'firma.pdf' } })).toEqual(['Nombre y apellidos del tutor/a legal']); });
+  it('la edad del menor debe ser inferior a 18 años', () => { expect(canyoningParticipantErrors({ ...canyonAdult, participantType: 'minor', minorAge: 18, guardianName: 'Tutor Ejemplo', authorization: { path: 'private/file.pdf', name: 'firma.pdf' } })).toEqual(['Edad del menor (menos de 18 años)']); });
+  it('admite las medidas y autorización completas del menor', () => { expect(canyoningParticipantErrors({ ...canyonAdult, participantType: 'minor', minorAge: 14, guardianName: 'Tutor Ejemplo', authorization: { path: 'private/file.pdf', name: 'firma.pdf' } })).toEqual([]); });
+});
 describe('ficha de medidas de ferratas', () => {
   it('solo activa la ficha para ferratas', () => { expect(isFerrata('Vía Ferrata El Chorro')).toBe(true); expect(isFerrata('Espeleología')).toBe(false); });
   it('un adulto no necesita edad ni tutor ni autorización', () => { expect(ferrataParticipantErrors(adult)).toEqual([]); });
@@ -42,6 +53,10 @@ describe('dossier', () => {
 
 import { syncDossier as _sync, defaultDossier as _dd } from './activityDossier';
 describe('syncDossier', () => {
+  it('activa las medidas por disciplina para rutas con nombre sin barranquismo', () => {
+    expect(_sync(_dd('Río Verde'), { discipline: 'barrancos', title: 'Río Verde' }).canyoning).toBe(true);
+    expect(_sync(_dd('Cueva'), { discipline: 'espeleologia' }).canyoning).toBe(false);
+  });
   it('activa medidas de ferratas por disciplina aunque el nombre no la mencione', () => {
     expect(_sync(_dd('El Chorro'), { discipline: 'ferratas', title: 'El Chorro' }).ferrata).toBe(true);
   });

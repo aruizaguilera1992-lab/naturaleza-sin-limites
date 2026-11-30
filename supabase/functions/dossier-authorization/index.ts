@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
-import { authorizationExtension, dossierAuthorizationPath, MAX_FILE_BYTES } from './validation.ts';
+import { authorizationExtension, dossierAuthorizationPath, supportsDossierAuthorization, MAX_FILE_BYTES } from './validation.ts';
 
 const BUCKET = 'dossier-authorizations';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
     const { data: dossier } = await db.from('activity_dossiers').select('id, status, expires_at, booking_id, content').eq('token', token).maybeSingle();
     if (!dossier || !['enviado', 'completado'].includes(dossier.status) || (dossier.expires_at && new Date(dossier.expires_at) < new Date())) return json({ error: 'Enlace no disponible' }, 403);
     const { data: booking } = await db.from('bookings').select('activity').eq('id', dossier.booking_id).maybeSingle();
-    if (!dossier.content?.ferrata && !/ferrata/i.test(booking?.activity ?? '')) return json({ error: 'Actividad no válida' }, 403);
+    if (!supportsDossierAuthorization(dossier.content, booking?.activity ?? '')) return json({ error: 'Actividad no válida' }, 403);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const extension = authorizationExtension(file.type, bytes);
     if (!extension) return json({ error: 'Adjunta PDF, JPG o PNG válidos' }, 400);

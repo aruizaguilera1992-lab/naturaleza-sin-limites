@@ -1,5 +1,10 @@
 # Roadmap
 
+## Dossier de barranquismo: ficha de medidas (30/11/2026)
+- [x] Adaptar ficha por adulto/menor con medidas de neopreno, escarpines, casco y arnés; mantener tallas SELAND existentes y material opcional.
+- [x] Reutilizar autorización privada para menores y mostrar medidas/tutor en administración, sin cambiar reservas ni pagos; función desplegada.
+- [x] 39 pruebas y flujo real de adulto/menor: medidas, tallas, material, autorización, guardado, recarga y descarga admin comprobados; registros/archivos ficticios retirados, sin publicar.
+
 ## Contactos: sincronizar datos personales (30/11/2026)
 - [x] Recuperar email y teléfono del dato de contacto histórico cuando sus campos estén vacíos, sin sobrescribir valores existentes ni fusionar clientes; rellenados los dos teléfonos históricos pendientes.
 - [x] Comprobar lectura en ficha real y guardado/conservación de cambios sin guardar con 9 pruebas.

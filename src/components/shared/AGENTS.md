@@ -1,0 +1,2 @@
+# Shared form rules
+- Ferrata and canyoning participant measurements use ParticipantMeasurements with discipline-specific fields; FerrataMeasurements is a compatibility wrapper. Why: keeps guardian authorization, accessibility and common measurements consistent without duplicate forms.

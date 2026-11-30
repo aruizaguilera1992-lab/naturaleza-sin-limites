@@ -113,6 +113,16 @@ export function ferrataParticipantErrors(p: DossierParticipant): string[] {
   return errors;
 }
 
+export function canyoningParticipantErrors(p: DossierParticipant): string[] {
+  const errors = ferrataParticipantErrors(p);
+  for (const [key, label] of [['chestCm', 'Contorno de pecho'], ['hipCm', 'Contorno de cadera'], ['footEu', 'Número de pie']] as const) {
+    const value = p[key];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) errors.push(label);
+  }
+  if (!['nino', 'hombre', 'mujer'].includes(p.sizeGroup ?? '')) errors.push('Tabla de neopreno');
+  return errors;
+}
+
 export function whatsappDossierText(name: string | null, activity: string, link: string) {
   return `Hola${name ? ` ${name}` : ''}, aquí tienes los pasos a seguir para ${activity}: qué necesitas, normas, el grupo de WhatsApp y el registro para el seguro. Complétalo aquí: ${link}`;
 }
@@ -135,7 +145,7 @@ export function syncDossier(base: DossierContent, src: DossierSource): DossierCo
   const rules = lines(src.rules);
   const notes = [src.duration?.trim() && `Duración: ${src.duration.trim()}`, src.includes?.length ? `Incluido: ${src.includes.join(', ')}` : ''].filter(Boolean).join('\n');
   const group = safeWhatsappGroup(src.whatsappGroup);
-  return { ...base, ferrata: base.ferrata === true || src.discipline === 'ferratas' || isFerrata(src.title ?? ''), whatsappGroup: group ?? base.whatsappGroup, schedule, needs: bring.length ? bring : base.needs, rules: rules.length ? rules : base.rules, notes: notes || base.notes };
+  return { ...base, canyoning: base.canyoning || src.discipline === 'barrancos' || isCanyoning(src.title ?? ''), ferrata: base.ferrata === true || src.discipline === 'ferratas' || isFerrata(src.title ?? ''), whatsappGroup: group ?? base.whatsappGroup, schedule, needs: bring.length ? bring : base.needs, rules: rules.length ? rules : base.rules, notes: notes || base.notes };
 }
 
 /** Only official WhatsApp group invite links are accepted. */
