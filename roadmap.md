@@ -1,5 +1,10 @@
 # Roadmap
 
+## Dossier de ferratas: ficha de medidas (30/11/2026)
+- [ ] Añadir medidas por participante y datos del tutor para menores, sin duplicar el nombre del registro del seguro.
+- [ ] Adjuntar autorización firmada de forma privada y mostrar medidas y descarga en el panel.
+- [ ] Verificar reglas, guardado y lectura del formulario.
+
 ## Fichas públicas y privadas: lectura plegable (27/11/2026)
 - [x] Mostrar los apartados detallados plegados, conservando presentación, fotos y reserva visibles.
 - [x] Pruebas de apertura/cierre y acceso a todos los datos (38 OK).

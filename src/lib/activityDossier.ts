@@ -1,13 +1,15 @@
 import { safeWhatsappGroup } from './safeWhatsapp';
 
 export interface ScheduleItem { time: string; label: string }
-export interface DossierContent { schedule: ScheduleItem[]; needs: string[]; rules: string[]; canyoning: boolean; notes?: string; extras?: string[]; whatsappGroup?: string }
+export interface DossierContent { schedule: ScheduleItem[]; needs: string[]; rules: string[]; canyoning: boolean; ferrata?: boolean; notes?: string; extras?: string[]; whatsappGroup?: string }
 export interface DossierParticipant {
   fullName: string; docId: string; birthDate: string; phone: string;
   emergencyName: string; emergencyPhone: string; health?: string;
   sizeGroup?: 'nino' | 'hombre' | 'mujer' | ''; heightCm?: number | null; weightKg?: number | null; chestCm?: number | null; waistCm?: number | null; hipCm?: number | null; footEu?: number | null;
   wetsuitSize?: string | null; bootieSize?: string | null;
   extras?: string[]; extrasNote?: string;
+  participantType?: 'adult' | 'minor' | ''; minorAge?: number | null; headCm?: number | null; guardianName?: string;
+  authorization?: { path: string; name: string };
 }
 export type SizeRow = { group: 'nino' | 'hombre' | 'mujer'; size: string; heightMin: number; heightMax: number; weightMin: number; weightMax: number };
 export type BootieRow = { size: string; footMin: number; footMax: number };
@@ -70,12 +72,14 @@ export function suggestBootie(foot: number | null | undefined, table: BootieRow[
 }
 
 export const isCanyoning = (activity: string) => /barran|cañon|canyon/i.test(activity);
+export const isFerrata = (activity: string) => /ferrata/i.test(activity);
 export const lines = (s: string | null | undefined) => (s ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
 
 export function defaultDossier(activity: string, rules?: string | null): DossierContent {
   const canyoning = isCanyoning(activity);
   return {
     canyoning,
+    ferrata: isFerrata(activity),
     schedule: [{ time: '09:00', label: 'Quedada en el punto de encuentro' }, { time: '09:30', label: 'Aproximación' }, { time: '10:00', label: 'Actividad' }, { time: '14:00', label: 'Regreso' }],
     needs: canyoning ? ['Bañador y camiseta técnica', 'Calzado de montaña o deportivo', 'Agua y algo de comida', 'Toalla y ropa de cambio'] : ['Ropa deportiva cómoda', 'Calzado de montaña', 'Agua y algo de comida'],
     rules: lines(rules).length ? lines(rules) : ['Seguir en todo momento las indicaciones del guía', 'Usar el material de seguridad facilitado', 'Informar de cualquier problema de salud relevante'],
@@ -92,6 +96,21 @@ export function participantErrors(p: DossierParticipant): string[] {
   if (p.emergencyName.trim().length < 2) e.push('Contacto de emergencia');
   if (p.emergencyPhone.replace(/\D/g, '').length < 9) e.push('Teléfono de emergencia');
   return e;
+}
+
+export function ferrataParticipantErrors(p: DossierParticipant): string[] {
+  const errors: string[] = [];
+  if (p.participantType !== 'adult' && p.participantType !== 'minor') errors.push('Tipo de participante');
+  for (const [key, label] of [['heightCm', 'Estatura'], ['weightKg', 'Peso'], ['waistCm', 'Contorno de cintura'], ['headCm', 'Contorno de cabeza']] as const) {
+    const value = p[key];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) errors.push(label);
+  }
+  if (p.participantType === 'minor') {
+    if (!Number.isInteger(p.minorAge) || (p.minorAge ?? -1) < 0 || (p.minorAge ?? 18) >= 18) errors.push('Edad del menor (menos de 18 años)');
+    if ((p.guardianName ?? '').trim().length < 3) errors.push('Nombre y apellidos del tutor/a legal');
+    if (!p.authorization?.path) errors.push('Autorización firmada');
+  }
+  return errors;
 }
 
 export function whatsappDossierText(name: string | null, activity: string, link: string) {
