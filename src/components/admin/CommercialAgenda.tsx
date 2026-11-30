@@ -2,7 +2,10 @@ import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Send } from "lucide-react";
+import { CheckCircle2, Clock, MessageCircle, Phone, Search, Send } from "lucide-react";
+import { contactChannels, telLink, whatsappLink } from "@/lib/crmContact";
+import { saveFollowUp } from "@/components/admin/ContactTimeline";
+import { postponeIso } from "@/lib/commercialAgenda";
 import { useToast } from "@/hooks/use-toast";
 import { createContactForSheet, type PendingProposal } from "@/lib/sheetContact";
 import { agendaCounts, buildAgenda, formatAgendaDate, type AgendaBucket, type AgendaContact, type AgendaFilter } from "@/lib/commercialAgenda";
@@ -14,6 +17,8 @@ type Props<T extends AgendaContact> = {
   proposals?: PendingProposal[];
   onOpenSheet?: (id: string) => void;
   onProposalLinked?: () => void | Promise<void>;
+  /** Recarga tras posponer o completar un seguimiento desde la lista. */
+  onChanged?: () => void | Promise<void>;
 };
 
 const BUCKETS: { id: AgendaBucket; label: string }[] = [
@@ -22,16 +27,10 @@ const BUCKETS: { id: AgendaBucket; label: string }[] = [
   { id: "proximo7", label: "Próximos 7 días" },
   { id: "sin_seguimiento", label: "Sin seguimiento" },
 ];
-const FILTERS: { id: AgendaFilter; label: string }[] = [
-  { id: "todos", label: "Todos" },
-  ...BUCKETS.slice(0, 3),
-  { id: "mas_adelante", label: "Más adelante" },
-  BUCKETS[3],
-];
 const BUCKET_LABEL: Record<AgendaBucket, string> = { ...Object.fromEntries(BUCKETS.map((b) => [b.id, b.label])), mas_adelante: "Más adelante" } as Record<AgendaBucket, string>;
 
 /** Vista diaria de seguimiento comercial; solo lee los contactos ya cargados. */
-export function CommercialAgenda<T extends AgendaContact>({ contacts, stageLabels, onOpen, proposals = [], onOpenSheet, onProposalLinked }: Props<T>) {
+export function CommercialAgenda<T extends AgendaContact>({ contacts, stageLabels, onOpen, proposals = [], onOpenSheet, onProposalLinked, onChanged }: Props<T>) {
   const { toast } = useToast();
   const [linking, setLinking] = useState<string | null>(null);
   const name = (id: string | null) => (id ? contacts.find((c) => c.id === id)?.nombre : undefined);
@@ -42,6 +41,19 @@ export function CommercialAgenda<T extends AgendaContact>({ contacts, stageLabel
     if (r.error) toast({ title: "No se pudo crear el contacto", description: r.error, variant: "destructive" });
     else toast({ title: "Contacto creado y vinculado" });
     await onProposalLinked?.();
+  };
+  const [busy, setBusy] = useState<string | null>(null);
+  const follow = async (c: T, action: string | null, when: string | null, log: string, done: string) => {
+    setBusy(c.id);
+    const { error } = await saveFollowUp(c.id, action, when, log);
+    setBusy(null);
+    if (error) return toast({ title: "No se pudo guardar", description: error.message, variant: "destructive" });
+    toast({ title: done });
+    await onChanged?.();
+  };
+  const postpone = (c: T, days: number) => {
+    const action = c.next_action?.trim() || "Volver a contactar";
+    return follow(c, action, postponeIso(days), `Pospuesto ${days} días: ${action}`, `Pospuesto ${days} días`);
   };
   const [filter, setFilter] = useState<AgendaFilter>("todos");
   const [q, setQ] = useState("");
@@ -66,11 +78,9 @@ export function CommercialAgenda<T extends AgendaContact>({ contacts, stageLabel
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div role="group" aria-label="Filtrar agenda" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          {FILTERS.map((f) => (
-            <Button key={f.id} size="sm" variant={filter === f.id ? "default" : "outline"} aria-pressed={filter === f.id}
-              className="shrink-0" onClick={() => setFilter(f.id)}>{f.label}</Button>
-          ))}
+        <div role="group" aria-label="Filtrar agenda" className="flex gap-2">
+          <Button size="sm" variant={filter === "todos" ? "default" : "outline"} aria-pressed={filter === "todos"} onClick={() => setFilter("todos")}>Todos</Button>
+          <Button size="sm" variant={filter === "mas_adelante" ? "default" : "outline"} aria-pressed={filter === "mas_adelante"} onClick={() => setFilter("mas_adelante")}>Más adelante · {counts.mas_adelante}</Button>
         </div>
         <label className="relative sm:ml-auto sm:w-72">
           <span className="sr-only">Buscar en la agenda</span>
@@ -136,9 +146,23 @@ export function CommercialAgenda<T extends AgendaContact>({ contacts, stageLabel
                     {when && <span className="text-muted-foreground"> · {when}</span>}
                   </p>
                 </div>
-                <Button size="sm" className="min-h-11 shrink-0" onClick={() => onOpen(c.id)} aria-label={`Abrir seguimiento de ${c.nombre}`}>
-                  Abrir seguimiento
-                </Button>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {(() => {
+                    const ch = contactChannels(c);
+                    const wa = whatsappLink(ch.phone, `Hola ${c.nombre.split(" ")[0]}, soy Antonio de Naturaleza Sin Límites.`);
+                    const tel = telLink(ch.phone);
+                    return <>
+                      {wa && <Button asChild size="icon" variant="outline" className="h-11 w-11"><a href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp a ${c.nombre}`}><MessageCircle className="h-4 w-4" /></a></Button>}
+                      {tel && <Button asChild size="icon" variant="outline" className="h-11 w-11"><a href={tel} aria-label={`Llamar a ${c.nombre}`}><Phone className="h-4 w-4" /></a></Button>}
+                    </>;
+                  })()}
+                  <Button size="sm" variant="outline" className="min-h-11" disabled={busy === c.id} onClick={() => postpone(c, 2)}><Clock className="h-4 w-4" />+2 días</Button>
+                  <Button size="sm" variant="outline" className="min-h-11" disabled={busy === c.id} onClick={() => postpone(c, 7)}>+1 semana</Button>
+                  {bucket !== "sin_seguimiento" && c.next_action?.trim() && (
+                    <Button size="sm" variant="outline" className="min-h-11" disabled={busy === c.id} onClick={() => follow(c, null, null, `Hecho: ${c.next_action}`, "Seguimiento completado")}><CheckCircle2 className="h-4 w-4" />Hecho</Button>
+                  )}
+                  <Button size="sm" className="min-h-11" onClick={() => onOpen(c.id)} aria-label={`Abrir seguimiento de ${c.nombre}`}>Abrir</Button>
+                </div>
               </li>
             );
           })}

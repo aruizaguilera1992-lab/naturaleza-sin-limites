@@ -81,3 +81,11 @@ export function formatAgendaDate(iso?: string | null) {
   if (Number.isNaN(d.getTime())) return null;
   return d.toLocaleString("es-ES", { timeZone: "Europe/Madrid", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
+
+/** Fecha ISO para posponer un seguimiento n días, a las 10:00 hora local. */
+export function postponeIso(days: number, now = new Date()): string {
+  const d = new Date(now);
+  d.setDate(d.getDate() + days);
+  d.setHours(10, 0, 0, 0);
+  return d.toISOString();
+}

@@ -1430,6 +1430,7 @@ export default function Admin() {
               proposals={proposals}
               onOpenSheet={(id) => { setMenuOpen(false); setFocusSheet(id); setTab("events"); }}
               onProposalLinked={loadData}
+              onChanged={loadData}
               onOpen={(id) => { setMenuOpen(false); setTab("contacts"); openContact(id, "seguimiento"); }}
             />
           )}
@@ -1531,15 +1532,9 @@ export default function Admin() {
                 renderTitle={(n) => <SheetTitle className="font-heading text-2xl text-foreground">{n}</SheetTitle>}
                 onSaved={onCrmSaved}
                 ficha={<>
-                    <dl className="mt-2 grid grid-cols-2 gap-4">
-                      <Field label="Contacto" value={c.contacto} />
-                      <Field label="Interés" value={c.interes} />
-                      <Field label="Personas" value={c.personas} />
-                      <Field label="Pagado" value={c.paid_amount_cents ? formatAmount(c.paid_amount_cents) : null} />
-                    </dl>
                     {c.mensaje && (
-                      <div className="mt-4">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">Mensaje</p>
+                      <div className="mt-2">
+                        <p className="text-xs uppercase tracking-wide text-muted-foreground">Lo que escribió</p>
                         <p className="mt-1 whitespace-pre-line rounded-lg bg-background/60 p-3 text-sm text-foreground">{c.mensaje}</p>
                       </div>
                     )}

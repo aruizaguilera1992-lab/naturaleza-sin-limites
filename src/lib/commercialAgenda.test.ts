@@ -57,3 +57,11 @@ describe("agenda counts and order", () => {
     expect(buildAgenda([mk("x", null, { phone: "+34 600 111 222" })], "todos", "600111", NOW)).toHaveLength(1);
   });
 });
+
+import { postponeIso as _postpone, agendaBucket as _bucket } from "./commercialAgenda";
+it("posponer 2 días lo saca de Hoy y lo deja en Próximos 7 días; 1 semana también", () => {
+  const now = new Date("2026-11-30T12:00:00Z");
+  const base = { id: "x", nombre: "A", created_at: now.toISOString(), next_action: "Llamar" };
+  expect(_bucket({ ...base, next_action_at: _postpone(2, now) }, now)).toBe("proximo7");
+  expect(_bucket({ ...base, next_action_at: _postpone(7, now) }, now)).toBe("proximo7");
+});

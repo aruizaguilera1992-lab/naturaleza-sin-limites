@@ -21,6 +21,8 @@ export type CrmContact = {
   goal?: string | null;
   experience_level?: string | null;
   participants?: number | null;
+  /** Personas indicadas en el formulario original (solo lectura, valor inicial). */
+  personas?: number | null;
   desired_dates?: string | null;
   contact_preference?: string | null;
   priority?: string | null;
@@ -197,21 +199,18 @@ export function ContactClassificationForm({ contact, onSaved }: { contact: CrmCo
 
   return (
     <section aria-labelledby="crm-class" className="border-t border-border pt-5">
-      <h3 id="crm-class" className="font-heading text-sm font-semibold uppercase tracking-wide text-foreground">Clasificación comercial</h3>
+      <h3 id="crm-class" className="font-heading text-sm font-semibold uppercase tracking-wide text-foreground">Datos para preparar la actividad</h3>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {sel("Etapa comercial", "pipeline_stage", false)}
         {sel("Prioridad", "priority")}
-        {sel("Tipo de cliente", "client_type")}
-        {sel("Experiencia", "experience_level")}
-        {sel("Prefiere", "contact_preference")}
-        {txt("Participantes", "participants", "number")}
+        {txt("Personas", "participants", "number")}
         {txt("Fechas deseadas", "desired_dates")}
-        {txt("Servicio recomendado", "recommended_service")}
-        <div className="sm:col-span-2">{txt("Objetivo", "goal")}</div>
-        <div className="sm:col-span-2">{txt("Etiquetas (separadas por comas)", "tags")}</div>
+        {sel("Experiencia", "experience_level")}
+        {sel("Tipo de cliente", "client_type")}
+        {sel("Prefiere", "contact_preference")}
       </div>
       <Button className="mt-3" size="sm" onClick={save} disabled={saving}>
-        {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}Guardar clasificación
+        {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}Guardar datos
       </Button>
     </section>
   );
@@ -252,7 +251,7 @@ function toForm(c: CrmContact) {
     goal: c.goal ?? "",
     desired_dates: c.desired_dates ?? "",
     recommended_service: c.recommended_service ?? "",
-    participants: c.participants != null ? String(c.participants) : "",
+    participants: c.participants != null ? String(c.participants) : c.personas != null ? String(c.personas) : "",
     tags: (c.tags ?? []).join(", "),
   };
 }

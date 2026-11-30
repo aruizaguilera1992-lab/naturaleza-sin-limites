@@ -26,6 +26,16 @@ const toLocalInput = (iso: string | null) => {
   return new Date(d.getTime() - off).toISOString().slice(0, 16);
 };
 
+/** Única escritura de seguimiento: actualiza la próxima acción y, si hay texto, la anota en el historial. */
+export async function saveFollowUp(contactId: string, action: string | null, whenIso: string | null, logBody?: string) {
+  const { error } = await supabase.from("contact_submissions").update({ next_action: action, next_action_at: whenIso }).eq("id", contactId);
+  if (!error && logBody) {
+    const { data: u } = await supabase.auth.getUser();
+    await supabase.from("contact_events").insert({ contact_id: contactId, kind: "seguimiento", body: logBody, origin: "manual", author_id: u.user?.id ?? null });
+  }
+  return { error };
+}
+
 export function ContactFollowUp({ contactId, nextAction, nextActionAt, onSaved, refreshKey }: {
   contactId: string; nextAction: string | null; nextActionAt: string | null; onSaved: () => void; refreshKey: number;
 }) {
@@ -37,11 +47,7 @@ export function ContactFollowUp({ contactId, nextAction, nextActionAt, onSaved, 
 
   const persist = async (a: string | null, when: string | null, logBody?: string) => {
     setBusy(true);
-    const { error } = await supabase.from("contact_submissions").update({ next_action: a, next_action_at: when }).eq("id", contactId);
-    if (!error && logBody) {
-      const { data: u } = await supabase.auth.getUser();
-      await supabase.from("contact_events").insert({ contact_id: contactId, kind: "seguimiento", body: logBody, origin: "manual", author_id: u.user?.id ?? null });
-    }
+    const { error } = await saveFollowUp(contactId, a, when, logBody);
     setBusy(false);
     if (error) return toast({ title: "No se pudo guardar", description: error.message, variant: "destructive" });
     toast({ title: logBody?.startsWith("Hecho") ? "Seguimiento completado" : "Seguimiento guardado" });
