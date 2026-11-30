@@ -1,6 +1,7 @@
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
-export function supportsDossierAuthorization(content: { ferrata?: boolean; canyoning?: boolean } | null, activity: string): boolean {
-  return content?.ferrata === true || content?.canyoning === true || /ferrata|barran|cañon|canyon/i.test(activity);
+export function supportsDossierAuthorization(content: { ferrata?: boolean; canyoning?: boolean; discipline?: string } | null, activity: string): boolean {
+  if (content?.discipline) return ['ferratas', 'barranquismo', 'espeleologia', 'escalada'].includes(content.discipline);
+  return content?.ferrata === true || content?.canyoning === true || /ferrata|barran|cañon|canyon|espeleo|cueva|escalada/i.test(activity);
 }
 export function authorizationExtension(type: string, bytes: Uint8Array): string | null {
   if (type === 'application/pdf' && String.fromCharCode(...bytes.slice(0, 5)) === '%PDF-') return 'pdf';

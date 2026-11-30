@@ -1,0 +1,3 @@
+# Confirmed personal data
+- Read insurance and equipment data from completed dossiers of bookings with a firm contact_id link; match a group participant by one unique phone, never by array order. Why: keeps private data at its source and avoids assigning an accompanying person's identity to the booking contact.
+- Importing confirmed personal fields is an explicit admin action that changes only the form's name and phone before its existing save. Why: preserves other unsaved fields and avoids duplicate writes.

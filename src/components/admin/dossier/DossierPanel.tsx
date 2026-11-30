@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { defaultDossier, isFerrata, lines, safeWhatsappGroup, syncDossier, EXTRA_OPTIONS, type DossierSource, whatsappDossierText, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
+import { defaultDossier, dossierDiscipline, dossierExtras, normalizeDossierForm, lines, safeWhatsappGroup, syncDossier, EXTRA_OPTIONS, type DossierSource, whatsappDossierText, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
 
 interface Props { booking: { id: string; activity: string; name?: string | null; email?: string | null; phone?: string | null; contact: string; status: string; paid_amount_cents?: number | null; event_id?: string | null }; defaultRules?: string | null }
 type Row = { id: string; token: string; status: string; content: DossierContent; participants: DossierParticipant[]; sent_at: string | null; completed_at: string | null };
@@ -16,11 +16,18 @@ export function DossierPanel({ booking, defaultRules }: Props) {
   const [needs, setNeeds] = useState(c.needs.join('\n'));
   const [rules, setRules] = useState(c.rules.join('\n'));
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [src, setSrc] = useState<DossierSource | null>(null);
   const [extraText, setExtraText] = useState((c.extras ?? []).filter((x) => !EXTRA_OPTIONS.includes(x)).join('\n'));
   const apply = (next: DossierContent) => { setC(next); setNeeds(next.needs.join('\n')); setRules(next.rules.join('\n')); setExtraText((next.extras ?? []).filter((x) => !EXTRA_OPTIONS.includes(x)).join('\n')); };
   const paid = !!booking.paid_amount_cents || booking.status === 'confirmada';
-  const ferrata = c.ferrata === true || isFerrata(booking.activity) || src?.discipline === 'ferratas';
+  const discipline = dossierDiscipline(src?.discipline || c.discipline, booking.activity, c);
+  const ferrata = discipline === 'ferratas';
+  const canyoning = discipline === 'barranquismo';
+  const equipmentOnly = discipline === 'espeleologia' || discipline === 'escalada';
+  const measurements = ferrata || canyoning || equipmentOnly;
+  const extraOptions = dossierExtras(discipline);
+  const formLabel = { ferratas: 'Vía ferrata · medidas de casco y arnés + autorización de menores', barranquismo: 'Barranquismo · medidas de neopreno, escarpines, casco y arnés + autorización de menores', espeleologia: 'Espeleología · cabeza y cintura para casco y arnés + autorización de menores', escalada: 'Escalada · cabeza y cintura para casco y arnés + autorización de menores', general: 'Actividad · datos del seguro y necesidades de material' }[discipline];
   const downloadAuthorization = async (p: DossierParticipant) => {
     if (!row || !p.authorization) return;
     const { data, error } = await supabase.functions.invoke('dossier-authorization', { body: { dossierId: row.id, path: p.authorization.path } });
@@ -30,6 +37,7 @@ export function DossierPanel({ booking, defaultRules }: Props) {
 
   useEffect(() => {
     let alive = true;
+    setLoading(true);
     (async () => {
       const [{ data }, ev, sh] = await Promise.all([
         supabase.from('activity_dossiers').select('id, token, status, content, participants, sent_at, completed_at').eq('booking_id', booking.id),
@@ -48,14 +56,15 @@ export function DossierPanel({ booking, defaultRules }: Props) {
         : null;
       setSrc(source);
       const r = (Array.isArray(data) ? data[0] : data) as unknown as Row | undefined;
-      if (r?.content) { setRow(r); apply(r.content); } else if (source) apply(syncDossier(defaultDossier(booking.activity, defaultRules), source));
+      if (r?.content) { setRow(r); apply(normalizeDossierForm(r.content, dossierDiscipline(source?.discipline || r.content.discipline, booking.activity, r.content))); } else if (source) apply(syncDossier(defaultDossier(booking.activity, defaultRules), source));
+      setLoading(false);
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [booking.id]);
 
   const toggleExtra = (x: string, on: boolean) => setC({ ...c, extras: on ? [...(c.extras ?? []), x] : (c.extras ?? []).filter((y) => y !== x) });
-  const content = (): DossierContent => ({ ...c, ferrata, whatsappGroup: safeWhatsappGroup(c.whatsappGroup) ?? '', needs: lines(needs), rules: lines(rules), schedule: c.schedule.filter((s) => s.label.trim()), extras: [...(c.extras ?? []).filter((x) => EXTRA_OPTIONS.includes(x)), ...lines(extraText)] });
+  const content = (): DossierContent => normalizeDossierForm({ ...c, whatsappGroup: safeWhatsappGroup(c.whatsappGroup) ?? '', needs: lines(needs), rules: lines(rules), schedule: c.schedule.filter((s) => s.label.trim()), extras: [...(c.extras ?? []).filter((x) => extraOptions.includes(x)), ...lines(extraText)] }, discipline);
   const save = async (): Promise<Row | null> => {
     setBusy(true);
     const payload = { booking_id: booking.id, content: content() as never };
@@ -92,7 +101,8 @@ export function DossierPanel({ booking, defaultRules }: Props) {
         <span className="rounded-full border border-primary/50 px-2 py-0.5 text-xs text-primary">{statusLabel}</span>
       </div>
       {!paid && <p className="mb-3 text-sm text-muted-foreground">Disponible cuando la reserva esté pagada.</p>}
-      <fieldset disabled={!paid || busy} className="space-y-4">
+      {loading && <p role="status" className="mb-3 text-sm text-muted-foreground">Cargando formulario de la actividad…</p>}
+      <fieldset disabled={!paid || busy || loading} className="space-y-4">
         {src && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm text-muted-foreground">
             <span>Datos de la ficha confirmada{src.title ? ` · ${src.title}` : ''}{src.duration ? ` · ${src.duration}` : ''}</span>
@@ -105,12 +115,10 @@ export function DossierPanel({ booking, defaultRules }: Props) {
         </label>
         <label className="block text-sm font-medium text-foreground">Qué necesitas (uno por línea)<Textarea className="mt-1" rows={4} value={needs} onChange={(e) => setNeeds(e.target.value)} /></label>
         <label className="block text-sm font-medium text-foreground">Normas de participación (una por línea)<Textarea className="mt-1" rows={4} value={rules} onChange={(e) => setRules(e.target.value)} /></label>
-        <label className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" checked={c.canyoning} onChange={(e) => setC({ ...c, canyoning: e.target.checked })} />Pedir medidas de neopreno y escarpines</label>
-        {c.canyoning && <p className="text-sm text-primary">Incluye ficha de medidas de barranquismo, tallas SELAND y autorización firmada para menores.</p>}
-        {ferrata && <p className="text-sm text-primary">Incluye ficha de medidas de vía ferrata y autorización firmada para menores.</p>}
+        <div className="border-l-2 border-primary pl-3"><p className="text-xs text-muted-foreground">Formulario del cliente</p><p className="mt-1 text-sm font-medium text-foreground">{formLabel}</p></div>
         <div>
           <p className="mb-2 text-sm font-medium text-foreground">Material que puede pedir el cliente</p>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">{EXTRA_OPTIONS.map((x) => (
+          <div className="flex flex-wrap gap-x-4 gap-y-2">{extraOptions.map((x) => (
             <label key={x} className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" checked={(c.extras ?? []).includes(x)} onChange={(e) => toggleExtra(x, e.target.checked)} />{x}</label>
           ))}</div>
           <label className="mt-2 block text-sm text-foreground">Otras opciones (una por línea)<Textarea className="mt-1" rows={2} value={extraText} onChange={(e) => setExtraText(e.target.value)} /></label>
@@ -126,12 +134,12 @@ export function DossierPanel({ booking, defaultRules }: Props) {
         <div className="mt-5 overflow-x-auto">
           <p className="mb-2 text-sm font-medium text-foreground">Participantes registrados para el seguro</p>
           <table className="w-full text-left text-xs text-foreground">
-            <thead className="text-muted-foreground"><tr><th className="p-1">Nombre</th><th className="p-1">DNI/NIE</th><th className="p-1">Nacimiento</th><th className="p-1">Teléfono</th><th className="p-1">Emergencia</th><th className="p-1">Salud</th>{ferrata && !c.canyoning && <th className="p-1">Ficha de medidas</th>}{c.canyoning && <><th className="p-1">Medidas</th><th className="p-1">Neopreno</th><th className="p-1">Escarpín</th></>}{(ferrata || c.canyoning) && <th className="p-1">Menores</th>}<th className="p-1">Pide</th></tr></thead>
+            <thead className="text-muted-foreground"><tr><th className="p-1">Nombre</th><th className="p-1">DNI/NIE</th><th className="p-1">Nacimiento</th><th className="p-1">Teléfono</th><th className="p-1">Emergencia</th><th className="p-1">Salud</th>{(ferrata || equipmentOnly) && <th className="p-1">Ficha de medidas</th>}{canyoning && <><th className="p-1">Medidas</th><th className="p-1">Neopreno</th><th className="p-1">Escarpín</th></>}{measurements && <th className="p-1">Menores</th>}<th className="p-1">Pide</th></tr></thead>
             <tbody>{row.participants.map((p, i) => (
               <tr key={i} className="border-t border-border"><td className="p-1">{p.fullName}</td><td className="p-1">{p.docId}</td><td className="p-1">{p.birthDate}</td><td className="p-1">{p.phone}</td><td className="p-1">{p.emergencyName} · {p.emergencyPhone}</td><td className="p-1">{p.health || '—'}</td>
-                {ferrata && !c.canyoning && <td className="p-1">{[p.participantType === 'adult' ? 'Adulto' : p.participantType === 'minor' ? 'Menor' : '', p.heightCm && `Estatura: ${p.heightCm} cm`, p.weightKg && `Peso: ${p.weightKg} kg`, p.waistCm && `Cintura: ${p.waistCm} cm`, p.headCm && `Cabeza: ${p.headCm} cm`].filter(Boolean).join(' · ') || 'Pendiente'}</td>}
-                {c.canyoning && <><td className="p-1">{[p.participantType === 'adult' ? 'Adulto' : p.participantType === 'minor' ? 'Menor' : '', p.heightCm && `${p.heightCm} cm`, p.weightKg && `${p.weightKg} kg`, p.chestCm && `pecho ${p.chestCm} cm`, p.waistCm && `cintura ${p.waistCm} cm`, p.hipCm && `cadera ${p.hipCm} cm`, p.headCm && `cabeza ${p.headCm} cm`, p.footEu && `pie ${p.footEu} EU`].filter(Boolean).join(' · ')}</td><td className="p-1">{p.wetsuitSize || 'Asignar'}</td><td className="p-1">{p.bootieSize || 'Asignar'}</td></>}
-                {(ferrata || c.canyoning) && <td className="p-1">{p.participantType === 'minor' ? <><p>{p.minorAge} años · {p.guardianName}</p>{p.authorization ? <Button type="button" size="sm" variant="outline" onClick={() => { void downloadAuthorization(p); }}>Ver autorización</Button> : 'Autorización pendiente'}</> : '—'}</td>}
+                {(ferrata || equipmentOnly) && <td className="p-1">{[p.participantType === 'adult' ? 'Adulto' : p.participantType === 'minor' ? 'Menor' : '', !equipmentOnly && p.heightCm && `Estatura: ${p.heightCm} cm`, !equipmentOnly && p.weightKg && `Peso: ${p.weightKg} kg`, p.waistCm && `Cintura: ${p.waistCm} cm`, p.headCm && `Cabeza: ${p.headCm} cm`].filter(Boolean).join(' · ') || 'Pendiente'}</td>}
+                {canyoning && <><td className="p-1">{[p.participantType === 'adult' ? 'Adulto' : p.participantType === 'minor' ? 'Menor' : '', p.heightCm && `${p.heightCm} cm`, p.weightKg && `${p.weightKg} kg`, p.chestCm && `pecho ${p.chestCm} cm`, p.waistCm && `cintura ${p.waistCm} cm`, p.hipCm && `cadera ${p.hipCm} cm`, p.headCm && `cabeza ${p.headCm} cm`, p.footEu && `pie ${p.footEu} EU`].filter(Boolean).join(' · ')}</td><td className="p-1">{p.wetsuitSize || 'Asignar'}</td><td className="p-1">{p.bootieSize || 'Asignar'}</td></>}
+                {measurements && <td className="p-1">{p.participantType === 'minor' ? <><p>{p.minorAge} años · {p.guardianName}</p>{p.authorization ? <Button type="button" size="sm" variant="outline" onClick={() => { void downloadAuthorization(p); }}>Ver autorización</Button> : 'Autorización pendiente'}</> : '—'}</td>}
                 <td className="p-1">{[...(p.extras ?? []), p.extrasNote].filter(Boolean).join(' · ') || '—'}</td></tr>
             ))}</tbody>
           </table>

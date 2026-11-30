@@ -1,7 +1,8 @@
 import { safeWhatsappGroup } from './safeWhatsapp';
 
 export interface ScheduleItem { time: string; label: string }
-export interface DossierContent { schedule: ScheduleItem[]; needs: string[]; rules: string[]; canyoning: boolean; ferrata?: boolean; notes?: string; extras?: string[]; whatsappGroup?: string }
+export type DossierDiscipline = 'barranquismo' | 'ferratas' | 'espeleologia' | 'escalada' | 'general';
+export interface DossierContent { schedule: ScheduleItem[]; needs: string[]; rules: string[]; canyoning: boolean; ferrata?: boolean; discipline?: DossierDiscipline; notes?: string; extras?: string[]; whatsappGroup?: string }
 export interface DossierParticipant {
   fullName: string; docId: string; birthDate: string; phone: string;
   emergencyName: string; emergencyPhone: string; health?: string;
@@ -73,12 +74,40 @@ export function suggestBootie(foot: number | null | undefined, table: BootieRow[
 
 export const isCanyoning = (activity: string) => /barran|cañon|canyon/i.test(activity);
 export const isFerrata = (activity: string) => /ferrata/i.test(activity);
+export function dossierDiscipline(discipline?: string | null, activity = '', legacy?: Pick<DossierContent, 'canyoning' | 'ferrata'>): DossierDiscipline {
+  const text = (discipline ?? '').toLowerCase();
+  if (/barran|canyon|cañon/.test(text)) return 'barranquismo';
+  if (/ferrata/.test(text)) return 'ferratas';
+  if (/espeleo/.test(text)) return 'espeleologia';
+  if (/escalada|climbing/.test(text)) return 'escalada';
+  if (isFerrata(activity)) return 'ferratas';
+  if (isCanyoning(activity)) return 'barranquismo';
+  if (/espeleo|cueva/i.test(activity)) return 'espeleologia';
+  if (/escalada/i.test(activity)) return 'escalada';
+  if (legacy?.ferrata) return 'ferratas';
+  if (legacy?.canyoning) return 'barranquismo';
+  return 'general';
+}
+export function dossierExtras(discipline: DossierDiscipline): string[] {
+  switch (discipline) {
+    case 'ferratas': return ['Mochila', 'Guantes'];
+    case 'barranquismo': return ['Mochila', 'Bote estanco', 'Bolsa estanca', 'Cuerda auxiliar', 'Guantes'];
+    case 'espeleologia': return ['Mochila', 'Linterna frontal', 'Guantes'];
+    case 'escalada': return ['Mochila'];
+    default: return [];
+  }
+}
+export function normalizeDossierForm(content: DossierContent, discipline: DossierDiscipline): DossierContent {
+  const allowed = dossierExtras(discipline);
+  return { ...content, discipline, canyoning: discipline === 'barranquismo', ferrata: discipline === 'ferratas', extras: (content.extras ?? []).filter((x) => !EXTRA_OPTIONS.includes(x) || allowed.includes(x)) };
+}
 export const lines = (s: string | null | undefined) => (s ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
 
 export function defaultDossier(activity: string, rules?: string | null): DossierContent {
   const canyoning = isCanyoning(activity);
   return {
     canyoning,
+    discipline: dossierDiscipline(null, activity),
     ferrata: isFerrata(activity),
     schedule: [{ time: '09:00', label: 'Quedada en el punto de encuentro' }, { time: '09:30', label: 'Aproximación' }, { time: '10:00', label: 'Actividad' }, { time: '14:00', label: 'Regreso' }],
     needs: canyoning ? ['Bañador y camiseta técnica', 'Calzado de montaña o deportivo', 'Agua y algo de comida', 'Toalla y ropa de cambio'] : ['Ropa deportiva cómoda', 'Calzado de montaña', 'Agua y algo de comida'],
@@ -98,10 +127,10 @@ export function participantErrors(p: DossierParticipant): string[] {
   return e;
 }
 
-export function ferrataParticipantErrors(p: DossierParticipant): string[] {
+export function equipmentParticipantErrors(p: DossierParticipant): string[] {
   const errors: string[] = [];
   if (p.participantType !== 'adult' && p.participantType !== 'minor') errors.push('Tipo de participante');
-  for (const [key, label] of [['heightCm', 'Estatura'], ['weightKg', 'Peso'], ['waistCm', 'Contorno de cintura'], ['headCm', 'Contorno de cabeza']] as const) {
+  for (const [key, label] of [['waistCm', 'Contorno de cintura'], ['headCm', 'Contorno de cabeza']] as const) {
     const value = p[key];
     if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) errors.push(label);
   }
@@ -111,6 +140,16 @@ export function ferrataParticipantErrors(p: DossierParticipant): string[] {
     if (!p.authorization?.path) errors.push('Autorización firmada');
   }
   return errors;
+}
+
+export function ferrataParticipantErrors(p: DossierParticipant): string[] {
+  const errors = equipmentParticipantErrors(p);
+  const sizes: string[] = [];
+  for (const [key, label] of [['heightCm', 'Estatura'], ['weightKg', 'Peso']] as const) {
+    const value = p[key];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) sizes.push(label);
+  }
+  return [...sizes, ...errors];
 }
 
 export function canyoningParticipantErrors(p: DossierParticipant): string[] {
@@ -145,7 +184,8 @@ export function syncDossier(base: DossierContent, src: DossierSource): DossierCo
   const rules = lines(src.rules);
   const notes = [src.duration?.trim() && `Duración: ${src.duration.trim()}`, src.includes?.length ? `Incluido: ${src.includes.join(', ')}` : ''].filter(Boolean).join('\n');
   const group = safeWhatsappGroup(src.whatsappGroup);
-  return { ...base, canyoning: base.canyoning || src.discipline === 'barrancos' || isCanyoning(src.title ?? ''), ferrata: base.ferrata === true || src.discipline === 'ferratas' || isFerrata(src.title ?? ''), whatsappGroup: group ?? base.whatsappGroup, schedule, needs: bring.length ? bring : base.needs, rules: rules.length ? rules : base.rules, notes: notes || base.notes };
+  const discipline = dossierDiscipline(src.discipline || base.discipline, src.title ?? '', base);
+  return normalizeDossierForm({ ...base, whatsappGroup: group ?? base.whatsappGroup, schedule, needs: bring.length ? bring : base.needs, rules: rules.length ? rules : base.rules, notes: notes || base.notes }, discipline);
 }
 
 /** Only official WhatsApp group invite links are accepted. */

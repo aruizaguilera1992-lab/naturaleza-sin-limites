@@ -6,6 +6,9 @@ const api = vi.hoisted(() => ({ from: vi.fn(), getUser: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: api.from, auth: { getUser: api.getUser } },
 }));
+vi.mock('@/components/admin/contact/ConfirmedCustomerData', () => ({
+  ConfirmedCustomerData: ({ onUse }: { onUse: (fields: { nombre: string; phone: string }) => void }) => <button onClick={() => onUse({ nombre: 'Silvia Ruiz López', phone: '611222333' })}>Usar nombre y teléfono confirmados</button>,
+}));
 
 const savedContact = (): CrmContact => ({
   id: "contact-fixture",
@@ -83,5 +86,20 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: /Guardar datos/ }));
   await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
   expect(update.mock.calls[0][0]).toMatchObject(expected);
+  expect(eq).toHaveBeenCalledWith('id', 'contact-fixture');
+});
+
+it('importing confirmed identity preserves other unsaved personal and activity fields until the existing save', async () => {
+  const eq = vi.fn().mockResolvedValue({ data: null, error: null });
+  const update = vi.fn().mockReturnValue({ eq });
+  api.from.mockImplementation(() => ({ update }));
+  render(<ContactCrmPanel contact={savedContact()} onSaved={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'silvia.nuevo@example.test' } });
+  fireEvent.change(screen.getByLabelText('Fechas deseadas'), { target: { value: 'junio' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Usar nombre y teléfono confirmados' }));
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /Guardar datos/ }));
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+  expect(update.mock.calls[0][0]).toMatchObject({ nombre: 'Silvia Ruiz López', phone: '611222333', email: 'silvia.nuevo@example.test', desired_dates: 'junio' });
   expect(eq).toHaveBeenCalledWith('id', 'contact-fixture');
 });

@@ -7,7 +7,7 @@ import { Footer } from '@/components/Footer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
-import { participantErrors, ferrataParticipantErrors, canyoningParticipantErrors, isFerrata, safeWhatsappGroup, suggestBootie, suggestWetsuit, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
+import { participantErrors, ferrataParticipantErrors, canyoningParticipantErrors, equipmentParticipantErrors, dossierDiscipline, normalizeDossierForm, safeWhatsappGroup, suggestBootie, suggestWetsuit, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
 import { ParticipantMeasurements } from '@/components/shared/ParticipantMeasurements';
 
 const blank = (): DossierParticipant => ({ fullName: '', docId: '', birthDate: '', phone: '', emergencyName: '', emergencyPhone: '', health: '' });
@@ -21,16 +21,18 @@ export default function DossierActividad() {
   const [rulesOk, setRulesOk] = useState(false); const [rgpd, setRgpd] = useState(false);
   const [msg, setMsg] = useState<string | null>(null); const [done, setDone] = useState(false); const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<number | null>(null);
-  const ferrata = !!d && (d.content.ferrata === true || isFerrata(d.activity));
-  const canyoning = d?.content.canyoning === true;
-  const measurements = ferrata || canyoning;
+  const discipline = dossierDiscipline(d?.content.discipline, d?.activity ?? '', d?.content);
+  const ferrata = discipline === 'ferratas';
+  const canyoning = discipline === 'barranquismo';
+  const equipmentOnly = discipline === 'espeleologia' || discipline === 'escalada';
+  const measurements = ferrata || canyoning || equipmentOnly;
   const whatsappGroup = safeWhatsappGroup(d?.content.whatsappGroup);
 
   useEffect(() => {
     supabase.rpc('get_activity_dossier' as never, { _token: token } as never).then(({ data, error }) => {
       const r = data as unknown as ({ available?: boolean } & Data) | null;
       if (error || !r?.available) { setState('off'); return; }
-      setD(r); const n = Math.min(20, Math.max(1, Number(r.people) || 1));
+      setD({ ...r, content: normalizeDossierForm(r.content, dossierDiscipline(r.content.discipline, r.activity, r.content)) }); const n = Math.min(20, Math.max(1, Number(r.people) || 1));
       setPs(r.participants?.length ? r.participants : Array.from({ length: n }, blank)); setDone(r.status === 'completado'); setState('ok');
     });
   }, [token]);
@@ -53,7 +55,7 @@ export default function DossierActividad() {
     finally { setUploading(null); }
   };
   const submit = async () => {
-    const errs = ps.map((p) => [...participantErrors(p), ...(canyoning ? canyoningParticipantErrors(p) : ferrata ? ferrataParticipantErrors(p) : [])]).map((e, i) => (e.length ? `Participante ${i + 1}: ${e.join(', ')}` : '')).filter(Boolean);
+    const errs = ps.map((p) => [...participantErrors(p), ...(canyoning ? canyoningParticipantErrors(p) : ferrata ? ferrataParticipantErrors(p) : equipmentOnly ? equipmentParticipantErrors(p) : [])]).map((e, i) => (e.length ? `Participante ${i + 1}: ${e.join(', ')}` : '')).filter(Boolean);
     if (errs.length) { setMsg(`Revisa: ${errs.join(' · ')}`); return; }
     if (!rulesOk || !rgpd) { setMsg('Acepta las normas y el tratamiento de datos para el seguro.'); return; }
     setBusy(true); setMsg(null);
@@ -80,12 +82,12 @@ export default function DossierActividad() {
             <div className="rounded-xl border border-border bg-card p-5"><h2 className="mb-3 font-heading text-lg font-semibold text-foreground">Qué necesitas</h2><ul className="list-disc space-y-1 pl-5 text-foreground">{d.content.needs.map((n, i) => <li key={i}>{n}</li>)}</ul></div>
             <div className="rounded-xl border border-border bg-card p-5"><h2 className="mb-3 font-heading text-lg font-semibold text-foreground">Normas de participación</h2><ul className="list-disc space-y-1 pl-5 text-foreground">{d.content.rules.map((n, i) => <li key={i}>{n}</li>)}</ul></div>
           </section>
-          <section className="rounded-lg border border-border bg-card p-5"><h2 className="font-heading text-lg font-semibold text-foreground">{canyoning ? 'Ficha de medidas · Barranquismo' : ferrata ? 'Ficha de medidas · Vía ferrata' : 'Registro para el seguro de responsabilidad'}</h2>
+          <section className="rounded-lg border border-border bg-card p-5"><h2 className="font-heading text-lg font-semibold text-foreground">{canyoning ? 'Ficha de medidas · Barranquismo' : ferrata ? 'Ficha de medidas · Vía ferrata' : discipline === 'espeleologia' ? 'Ficha de participación · Espeleología' : discipline === 'escalada' ? 'Ficha de participación · Escalada' : 'Registro para el seguro de responsabilidad'}</h2>
             {measurements && <><p className="mt-1 font-heading text-sm text-primary">Naturaleza Sin Límites</p><p className="mt-2 text-sm text-muted-foreground">Rellena una ficha por cada participante, adulto o menor. Estas medidas nos ayudan a preparar el equipo y valorar si el recorrido se adapta a cada persona.</p></>}
             <div className="mt-4 space-y-5">{ps.map((_, i) => (
               <fieldset key={i} disabled={uploading !== null || busy} className="min-w-0 rounded-lg border border-border p-4"><legend className="px-2 font-heading text-sm font-semibold text-primary">Participante {i + 1}</legend>
                 {f(i, 'fullName', 'Nombre y apellidos')}
-                {measurements && <ParticipantMeasurements canyoning={canyoning} participant={ps[i]} index={i} update={(key, value) => upd(i, key, value)} attach={(file) => { void attach(i, file); }} uploading={uploading === i} />}
+                {measurements && <ParticipantMeasurements canyoning={canyoning} equipmentOnly={equipmentOnly} participant={ps[i]} index={i} update={(key, value) => upd(i, key, value)} attach={(file) => { void attach(i, file); }} uploading={uploading === i} />}
                 {measurements && <h3 className="mb-3 mt-5 text-sm font-semibold text-foreground">Datos para el seguro de responsabilidad</h3>}
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">{f(i, 'docId', 'DNI/NIE o pasaporte')}{f(i, 'birthDate', 'Fecha de nacimiento', 'date')}{f(i, 'phone', 'Teléfono', 'tel')}{f(i, 'emergencyName', 'Contacto de emergencia')}{f(i, 'emergencyPhone', 'Teléfono de emergencia', 'tel')}</div>
                 <div className="mt-3">{f(i, 'health', 'Salud relevante: alergias, lesiones, medicación (opcional)')}</div>

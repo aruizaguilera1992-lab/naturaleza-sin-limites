@@ -1,5 +1,16 @@
 # Roadmap
 
+## Dossier: formulario exclusivo por actividad (30/11/2026)
+- [x] Detectar disciplina desde la ficha confirmada y mostrar solo su formulario/material, sin mezclas entre ferratas y barranquismo; guardar conserva los datos originales de participantes.
+- [x] Espeleología y Escalada: pedir cabeza y cintura para casco/arnés y autorización de menores, además de los datos del seguro (confirmado por usuario).
+- [x] 65 pruebas y flujo real de cuatro disciplinas: selección, guardado admin, medidas, autorización, envío y recarga en escritorio/móvil; datos ficticios retirados, sin publicar.
+
+## Contactos: datos confirmados del dossier (30/11/2026)
+- [x] Sincronizar nombre y teléfono de los dos clientes vinculados con dossier completado y un único participante, sin crear ni fusionar contactos.
+- [x] Mostrar datos del seguro, medidas y equipo en la ficha personal desde el dossier original; permitir usar nombre/teléfono confirmados sin perder otros cambios.
+- [x] Verificar enlace firme y grupos con pruebas; ficha real y guardado/reapertura con mismo ID comprobados, datos ficticios retirados; sin publicar.
+- [x] Usuario confirmó «Solo cliente vinculado»: no crear perfiles de acompañantes ni fusionar contactos.
+
 ## Dossier de barranquismo: ficha de medidas (30/11/2026)
 - [x] Adaptar ficha por adulto/menor con medidas de neopreno, escarpines, casco y arnés; mantener tallas SELAND existentes y material opcional.
 - [x] Reutilizar autorización privada para menores y mostrar medidas/tutor en administración, sin cambiar reservas ni pagos; función desplegada.

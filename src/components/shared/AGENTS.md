@@ -1,2 +1,3 @@
 # Shared form rules
 - Ferrata and canyoning participant measurements use ParticipantMeasurements with discipline-specific fields; FerrataMeasurements is a compatibility wrapper. Why: keeps guardian authorization, accessibility and common measurements consistent without duplicate forms.
+- Dossier form selection uses dossierDiscipline and normalizeDossierForm in admin and customer views, prioritizing the confirmed source discipline over legacy flags. Why: prevents mixed equipment forms and strips unrelated standard material choices without changing participant evidence.

@@ -9,9 +9,10 @@ export interface ParticipantMeasurementsProps {
   attach: (file: File) => void;
   uploading: boolean;
   canyoning?: boolean;
+  equipmentOnly?: boolean;
 }
 
-export function ParticipantMeasurements({ participant: p, index, update, attach, uploading, canyoning = false }: ParticipantMeasurementsProps) {
+export function ParticipantMeasurements({ participant: p, index, update, attach, uploading, canyoning = false, equipmentOnly = false }: ParticipantMeasurementsProps) {
   const measure = (key: 'minorAge' | 'heightCm' | 'weightKg' | 'waistCm' | 'headCm' | 'chestCm' | 'hipCm' | 'footEu', label: string, unit: string) => (
     <label className="block text-sm text-foreground">{label}
       <div className="mt-1 flex items-center gap-2"><Input type="number" min={key === 'minorAge' ? 0 : 0.1} max={key === 'minorAge' ? 17 : undefined} step={key === 'minorAge' ? 1 : 'any'} className="min-w-0 bg-background" value={p[key] ?? ''} onChange={(e) => update(key, e.target.value)} /><span className="text-muted-foreground">{unit}</span></div>
@@ -34,8 +35,8 @@ export function ParticipantMeasurements({ participant: p, index, update, attach,
     </div>}
     <div className="grid gap-4 sm:grid-cols-2">
       {p.participantType === 'minor' && measure('minorAge', 'Edad, solo si es menor', 'años')}
-      {measure('heightCm', 'Estatura sin calzado', 'cm')}
-      {measure('weightKg', 'Peso aproximado sin equipo', 'kg')}
+      {!equipmentOnly && measure('heightCm', 'Estatura sin calzado', 'cm')}
+      {!equipmentOnly && measure('weightKg', 'Peso aproximado sin equipo', 'kg')}
       {canyoning && measure('chestCm', 'Contorno de pecho', 'cm')}
       {measure('waistCm', 'Contorno de cintura a la altura del ombligo', 'cm')}
       {canyoning && measure('hipCm', 'Contorno de cadera', 'cm')}

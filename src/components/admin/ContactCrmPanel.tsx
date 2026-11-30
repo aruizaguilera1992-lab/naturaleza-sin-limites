@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Copy, Loader2, Mail, MessageCircle, Phone, Save, CheckCircle2 } from "lucide-react";
 import { contactChannels, isValidEmail, normalizePhone, mailtoLink, telLink, whatsappLink } from "@/lib/crmContact";
 import { ContactSuggestions } from "@/components/admin/ContactSuggestions";
+import { ConfirmedCustomerData } from "@/components/admin/contact/ConfirmedCustomerData";
 
 export type CrmContact = {
   id: string;
@@ -215,6 +216,7 @@ export function ContactClassificationForm({ contact, onSaved }: { contact: CrmCo
           {txt("Email", "email", "email")}
           {txt("Teléfono", "phone", "tel")}
         </div>
+        <ConfirmedCustomerData contact={contact} onUse={(fields) => setForm((current) => ({ ...current, ...fields }))} />
       </div>
       <div className="border-t border-border pt-5">
       <h3 id="crm-class" className="font-heading text-sm font-semibold uppercase tracking-wide text-foreground">Datos para preparar la actividad</h3>
