@@ -7,7 +7,9 @@ import { Footer } from '@/components/Footer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
-import { participantErrors, ferrataParticipantErrors, canyoningParticipantErrors, equipmentParticipantErrors, dossierDiscipline, normalizeDossierForm, safeWhatsappGroup, suggestBootie, suggestWetsuit, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
+import { participantErrors, ferrataParticipantErrors, canyoningParticipantErrors, equipmentParticipantErrors, dossierDiscipline, normalizeDossierForm, safeWhatsappGroup, suggestBootie, suggestWetsuit, type DossierContent, type DossierParticipant, type DossierProfile } from '@/lib/activityDossier';
+import { LevelVisualStrip } from '@/components/shared/LevelVisualStrip';
+import { levelOfferPhotos } from '@/data/levelOffers';
 import { ParticipantMeasurements } from '@/components/shared/ParticipantMeasurements';
 
 const blank = (): DossierParticipant => ({ fullName: '' });
@@ -21,6 +23,7 @@ export default function DossierActividad() {
   const [rulesOk, setRulesOk] = useState(false); const [rgpd, setRgpd] = useState(false);
   const [msg, setMsg] = useState<string | null>(null); const [done, setDone] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<number | null>(null);
+  const [profile, setProfile] = useState<DossierProfile | null>(null); const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const discipline = dossierDiscipline(d?.content.discipline, d?.activity ?? '', d?.content);
   const ferrata = discipline === 'ferratas';
   const canyoning = discipline === 'barranquismo';
@@ -33,6 +36,12 @@ export default function DossierActividad() {
       const r = data as unknown as ({ available?: boolean } & Data) | null;
       if (error || !r?.available) { setState('off'); return; }
       setD({ ...r, content: normalizeDossierForm(r.content, dossierDiscipline(r.content.discipline, r.activity, r.content)) }); setState('ok');
+      if (r.content.profile) setProfile(r.content.profile);
+      void supabase.functions.invoke('activity-sheet-photo', { body: { dossierToken: token } }).then(({ data: ph }) => {
+        const p = ph as { url?: string | null; profile?: DossierProfile } | null;
+        if (p?.profile) setProfile(p.profile);
+        if (p?.url) setPhotoUrl(p.url);
+      });
     });
   }, [token]);
 
@@ -82,6 +91,8 @@ export default function DossierActividad() {
         {state === 'off' && <div className="rounded-xl border border-border bg-card p-8 text-center"><h1 className="font-heading text-2xl font-bold text-foreground">Este enlace ya no está disponible</h1><p className="mt-2 text-muted-foreground">Escríbenos por WhatsApp y te enviamos uno nuevo.</p></div>}
         {state === 'ok' && d && (<div className="space-y-6">
           <header><p className="text-xs uppercase tracking-[0.2em] text-primary">Pasos a seguir</p><h1 className="mt-2 font-heading text-3xl font-bold text-foreground">{d.activity}</h1>{d.date && <p className="mt-1 text-muted-foreground">{new Date(d.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>}{d.content.notes && <DossierNotes text={d.content.notes} />}</header>
+          {profile && <LevelVisualStrip className="w-full" level={profile.level} minAge={profile.minAge} fitness={profile.fitness} experience={profile.experience} />}
+          {(() => { const stock = profile?.photo && !profile.photo.startsWith('storage:') ? levelOfferPhotos[profile.photo] : null; const src = photoUrl ?? stock?.src; return src ? <figure className="overflow-hidden rounded-xl border border-border"><img src={src} alt={stock?.alt ?? d.activity} className="w-full object-cover" loading="lazy" />{stock && <figcaption className="px-3 py-2 text-xs text-muted-foreground">Foto ilustrativa: <a href={stock.fuente} target="_blank" rel="noopener noreferrer" className="underline">{stock.autor}</a>, {stock.licencia}</figcaption>}</figure> : null; })()}
           <p className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm text-foreground"><Users className="h-5 w-5 shrink-0 text-primary" />Cada participante rellena sus propios datos con este enlace. Compártelo en el grupo de WhatsApp. {d.registered > 0 && <span className="font-semibold">Ya se han registrado {d.registered}{Number(d.people) > 0 ? ` de ${Number(d.people)}` : ''} participantes.</span>}</p>
           {done && <div className="rounded-xl border border-primary/50 bg-primary/10 p-5 text-foreground"><p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5 text-primary" />Datos de {done} recibidos. ¡Gracias!</p><p className="mt-1 text-sm text-muted-foreground">Si tienes que corregir algo, escríbenos por WhatsApp.</p><Button className="mt-3" variant="outline" onClick={another}><UserPlus className="mr-1 h-4 w-4" />Registrar a otra persona</Button></div>}
           {whatsappGroup && <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-5"><div><h2 className="font-heading text-lg font-semibold text-foreground">Grupo de WhatsApp de la actividad</h2><p className="text-sm text-muted-foreground">Avisos, hora y punto de encuentro con el guía y el grupo.</p></div><Button asChild><a href={whatsappGroup} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-1 h-4 w-4" />Unirme al grupo</a></Button></section>}

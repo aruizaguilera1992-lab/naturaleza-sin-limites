@@ -2,7 +2,9 @@ import { safeWhatsappGroup } from './safeWhatsapp';
 
 export interface ScheduleItem { time: string; label: string }
 export type DossierDiscipline = 'barranquismo' | 'ferratas' | 'espeleologia' | 'escalada' | 'general';
-export interface DossierContent { schedule: ScheduleItem[]; needs: string[]; rules: string[]; canyoning: boolean; ferrata?: boolean; discipline?: DossierDiscipline; notes?: string; extras?: string[]; whatsappGroup?: string }
+export interface DossierContent { schedule: ScheduleItem[]; needs: string[]; rules: string[]; canyoning: boolean; ferrata?: boolean; discipline?: DossierDiscipline; notes?: string; extras?: string[]; whatsappGroup?: string; profile?: DossierProfile }
+/** Visual summary copied from the private sheet: level strip and main photo key (levelOfferPhotos key or storage:path). */
+export interface DossierProfile { level: number; minAge: number; fitness: string; experience: boolean; photo?: string | null }
 export interface DossierParticipant {
   fullName: string;
   /** Legacy insurance fields: only present in records sent before the form dropped them. */
@@ -164,7 +166,7 @@ export function whatsappDossierText(name: string | null, activity: string, link:
 /** Optional rental/extra items the customer can request in the dossier. */
 export const EXTRA_OPTIONS = ['Mochila', 'Bote estanco', 'Bolsa estanca', 'Cuerda auxiliar', 'Linterna frontal', 'Guantes'];
 
-export interface DossierSource { discipline?: string | null; title?: string | null; duration?: string | null; meetingPoint?: string | null; startsAt?: string | null; steps?: string | null; rules?: string | null; bring?: string[] | null; includes?: string[] | null; whatsappGroup?: string | null }
+export interface DossierSource { discipline?: string | null; title?: string | null; duration?: string | null; meetingPoint?: string | null; startsAt?: string | null; steps?: string | null; rules?: string | null; bring?: string[] | null; includes?: string[] | null; whatsappGroup?: string | null; profile?: DossierProfile | null }
 
 /** Fills schedule, needs and rules from the confirmed outing (and its catalog data); keeps admin-chosen extras. */
 export function syncDossier(base: DossierContent, src: DossierSource): DossierContent {
@@ -180,7 +182,7 @@ export function syncDossier(base: DossierContent, src: DossierSource): DossierCo
   const notes = [src.duration?.trim() && `Duración: ${src.duration.trim()}`, src.includes?.length ? `Incluido: ${src.includes.join(', ')}` : ''].filter(Boolean).join('\n');
   const group = safeWhatsappGroup(src.whatsappGroup);
   const discipline = dossierDiscipline(src.discipline || base.discipline, src.title ?? '', base);
-  return normalizeDossierForm({ ...base, whatsappGroup: group ?? base.whatsappGroup, schedule, needs: bring.length ? bring : base.needs, rules: rules.length ? rules : base.rules, notes: notes || base.notes }, discipline);
+  return normalizeDossierForm({ ...base, whatsappGroup: group ?? base.whatsappGroup, schedule, needs: bring.length ? bring : base.needs, rules: rules.length ? rules : base.rules, notes: notes || base.notes, profile: src.profile ?? base.profile }, discipline);
 }
 
 /** Only official WhatsApp group invite links are accepted. */

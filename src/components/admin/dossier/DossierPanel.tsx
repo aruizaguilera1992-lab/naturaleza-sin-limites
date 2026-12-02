@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { defaultDossier, dossierDiscipline, dossierExtras, normalizeDossierForm, lines, safeWhatsappGroup, syncDossier, EXTRA_OPTIONS, type DossierSource, whatsappDossierText, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
+import { defaultDossier, dossierDiscipline, dossierExtras, normalizeDossierForm, lines, safeWhatsappGroup, syncDossier, EXTRA_OPTIONS, type DossierSource, type DossierProfile, whatsappDossierText, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
 
 interface Props { booking: { id: string; activity: string; name?: string | null; email?: string | null; phone?: string | null; contact: string; status: string; paid_amount_cents?: number | null; event_id?: string | null }; defaultRules?: string | null }
 type Row = { id: string; token: string; status: string; content: DossierContent; participants: DossierParticipant[]; sent_at: string | null; completed_at: string | null };
@@ -52,11 +52,12 @@ export function DossierPanel({ booking, defaultRules }: Props) {
       const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
       const source: DossierSource | null = e
         ? { discipline: e.category, title: e.title, startsAt: e.starts_at, meetingPoint: e.meeting_point_private || e.meeting_point_public, steps: e.steps || str(cat.steps), rules: e.rules || str(cat.rules) || defaultRules, bring: arr(cat.bring), includes: arr(cat.includes), duration: str(cat.duration), whatsappGroup: str((e as { whatsapp_group_url?: string | null }).whatsapp_group_url) }
-        : sc ? { discipline: str(sc.discipline), title: str(sc.title), meetingPoint: str(sc.meetingPoint), steps: str(sc.steps), rules: str(sc.rules) || defaultRules, bring: arr(sc.bring), includes: arr(sc.includes), duration: str(sc.duration), whatsappGroup: str(sc.whatsappGroup) }
+        : sc ? { discipline: str(sc.discipline), title: str(sc.title), meetingPoint: str(sc.meetingPoint), steps: str(sc.steps), rules: str(sc.rules) || defaultRules, bring: arr(sc.bring), includes: arr(sc.includes), duration: str(sc.duration), whatsappGroup: str(sc.whatsappGroup), profile: sheetProfile(sc) }
         : null;
+      if (source && e && sc) source.profile = sheetProfile(sc);
       setSrc(source);
       const r = (Array.isArray(data) ? data[0] : data) as unknown as Row | undefined;
-      if (r?.content) { setRow(r); apply(normalizeDossierForm(r.content, dossierDiscipline(source?.discipline || r.content.discipline, booking.activity, r.content))); } else if (source) apply(syncDossier(defaultDossier(booking.activity, defaultRules), source));
+      if (r?.content) { setRow(r); apply(normalizeDossierForm({ ...r.content, profile: r.content.profile ?? source?.profile ?? undefined }, dossierDiscipline(source?.discipline || r.content.discipline, booking.activity, r.content))); } else if (source) apply(syncDossier(defaultDossier(booking.activity, defaultRules), source));
       setLoading(false);
     })();
     return () => { alive = false; };
@@ -147,4 +148,9 @@ export function DossierPanel({ booking, defaultRules }: Props) {
       ); })()}
     </section>
   );
+}
+
+function sheetProfile(sc: Record<string, unknown>): DossierProfile | null {
+  if (typeof sc.level !== 'number' || typeof sc.minAge !== 'number' || typeof sc.fitness !== 'string') return null;
+  return { level: sc.level, minAge: sc.minAge, fitness: sc.fitness, experience: sc.experience === true, photo: typeof sc.photo === 'string' ? sc.photo : null };
 }
