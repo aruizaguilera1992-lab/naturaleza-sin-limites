@@ -129,7 +129,7 @@ export function participantErrors(p: DossierParticipant): string[] {
 
 export function equipmentParticipantErrors(p: DossierParticipant): string[] {
   const errors: string[] = [];
-  if (p.participantType !== 'adult' && p.participantType !== 'minor') errors.push('Tipo de participante');
+  if (p.participantType !== 'adult' && p.participantType !== 'minor') errors.push('Edad');
   for (const [key, label] of [['waistCm', 'Contorno de cintura'], ['headCm', 'Contorno de cabeza']] as const) {
     const value = p[key];
     if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) errors.push(label);

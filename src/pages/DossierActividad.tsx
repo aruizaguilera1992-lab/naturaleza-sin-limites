@@ -41,6 +41,7 @@ export default function DossierActividad() {
     if (j !== i) return p;
     const num = ['heightCm', 'weightKg', 'chestCm', 'waistCm', 'hipCm', 'footEu', 'headCm', 'minorAge'].includes(k);
     const n = { ...p, [k]: num ? (v ? Number(v) : null) : v } as DossierParticipant;
+    if (k === 'minorAge') n.participantType = n.minorAge == null ? '' : n.minorAge < 18 ? 'minor' : 'adult';
     return { ...n, wetsuitSize: suggestWetsuit(n), bootieSize: suggestBootie(n.footEu) };
   }));
   const attach = async (i: number, file: File) => {

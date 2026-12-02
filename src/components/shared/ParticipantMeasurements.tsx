@@ -1,5 +1,6 @@
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import authorizationForm from '@/assets/docs/autorizacion_menores.pdf.asset.json';
 import { suggestBootie, suggestWetsuit, type DossierParticipant } from '@/lib/activityDossier';
 
 export interface ParticipantMeasurementsProps {
@@ -21,12 +22,9 @@ export function ParticipantMeasurements({ participant: p, index, update, attach,
   const wetsuit = canyoning ? suggestWetsuit(p) : null;
   const bootie = canyoning ? suggestBootie(p.footEu) : null;
   return <div className="mt-4 space-y-4 border-t border-border pt-4">
-    <fieldset><legend className="mb-2 text-sm font-medium text-foreground">Tipo de participante</legend>
-      <div className="flex flex-wrap gap-x-5 gap-y-2">
-        <label className="flex items-center gap-2 text-sm text-foreground"><input type="radio" name={`participant-type-${index}`} checked={p.participantType === 'adult'} onChange={() => update('participantType', 'adult')} />Adulto (18 años o más)</label>
-        <label className="flex items-center gap-2 text-sm text-foreground"><input type="radio" name={`participant-type-${index}`} checked={p.participantType === 'minor'} onChange={() => update('participantType', 'minor')} />Menor de 18 años</label>
-      </div>
-    </fieldset>
+    <label className="block text-sm text-foreground">Edad
+      <div className="mt-1 flex items-center gap-2"><Input type="number" min={0} max={120} step={1} className="min-w-0 bg-background sm:max-w-[10rem]" value={p.minorAge ?? ''} onChange={(e) => update('minorAge', e.target.value)} /><span className="text-muted-foreground">años</span></div>
+    </label>
     {canyoning && <div><label htmlFor={`wetsuit-table-${index}`} className="block text-sm text-foreground">Tabla de neopreno SELAND</label>
       <Select value={p.sizeGroup || undefined} onValueChange={(value) => update('sizeGroup', value)}>
         <SelectTrigger id={`wetsuit-table-${index}`} className="mt-1"><SelectValue placeholder="Elige tabla" /></SelectTrigger>
@@ -34,7 +32,6 @@ export function ParticipantMeasurements({ participant: p, index, update, attach,
       </Select>
     </div>}
     <div className="grid gap-4 sm:grid-cols-2">
-      {p.participantType === 'minor' && measure('minorAge', 'Edad, solo si es menor', 'años')}
       {!equipmentOnly && measure('heightCm', 'Estatura sin calzado', 'cm')}
       {!equipmentOnly && measure('weightKg', 'Peso aproximado sin equipo', 'kg')}
       {canyoning && measure('chestCm', 'Contorno de pecho', 'cm')}
@@ -50,7 +47,8 @@ export function ParticipantMeasurements({ participant: p, index, update, attach,
     <p className="text-sm text-muted-foreground">{canyoning ? 'Mide pecho, cintura, cadera y cabeza con una cinta flexible, sin apretar. El día de la actividad comprobaremos el ajuste del neopreno, los escarpines, el casco y el arnés.' : 'Mide la cintura y la cabeza con una cinta flexible, sin apretar. El día de la actividad comprobaremos el ajuste del casco y del arnés.'}</p>
     {p.participantType === 'minor' && <div className="space-y-3">
       <label className="block text-sm text-foreground">Nombre y apellidos de la madre, padre o tutor/a legal<Input className="mt-1 bg-background" value={p.guardianName ?? ''} maxLength={120} onChange={(e) => update('guardianName', e.target.value)} /></label>
-      <label className="block text-sm text-foreground">Participación de menores: adjunta la autorización firmada de la madre, padre o tutor/a legal.
+      <p className="text-sm text-foreground">Al ser menor de edad, necesitamos la autorización de su madre, padre o tutor/a legal. <a href={authorizationForm.url} download="Autorizacion_menores_NSL.pdf" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">Descarga el documento</a>, rellénalo, fírmalo y súbelo aquí.</p>
+      <label className="block text-sm text-foreground">Sube la autorización firmada la autorización firmada de la madre, padre o tutor/a legal.
         <Input type="file" className="mt-2 h-auto bg-background file:mr-3 file:text-foreground" accept="application/pdf,image/jpeg,image/png" disabled={uploading} onChange={(e) => { const file = e.target.files?.[0]; if (file) attach(file); e.target.value = ''; }} />
       </label>
       <p className="text-xs text-muted-foreground">PDF, JPG o PNG · máximo 5 MB · documento privado.</p>
