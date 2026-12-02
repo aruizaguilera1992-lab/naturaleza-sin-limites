@@ -41,8 +41,8 @@ Deno.serve(async (req) => {
 <h1 style="font-size:22px;margin:0 0 6px">Pasos a seguir</h1><p style="margin:0 0 18px;color:#555">${esc(b.activity)}${b.preferred_date ? ` · ${esc(b.preferred_date)}` : ''}</p>
 ${waGroup ? `<p style="margin:0 0 18px"><a href="${esc(waGroup)}" style="display:inline-block;background:#25D366;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Unirme al grupo de WhatsApp de la actividad</a></p>` : ''}
 <h2 style="font-size:16px">Qué necesitas</h2><ul>${li(c.needs)}</ul><h2 style="font-size:16px">Normas de participación</h2><ul>${li(c.rules)}</ul>
-<p style="margin:18px 0">Completa el <strong>registro para el seguro de responsabilidad</strong>${c.canyoning ? ' y las <strong>medidas para neopreno y escarpines</strong>' : ''} de cada participante:</p>
-<p><a href="${esc(link)}" style="display:inline-block;background:#FF6B35;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Completar registro</a></p>
+<p style="margin:18px 0">Completa la <strong>ficha de participación</strong> de cada participante: medidas para preparar el equipo${c.canyoning ? ' (neopreno y escarpines incluidos)' : ''} y, si hay menores, la autorización firmada:</p>
+<p><a href="${esc(link)}" style="display:inline-block;background:#FF6B35;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Completar ficha</a></p>
 <p style="font-size:13px;color:#777">Enlace personal: ${esc(link)}<br>Dudas: WhatsApp +34 685 60 95 42</p></div></div></div>`;
   await db.from('activity_dossiers').update({ status: d.status === 'completado' ? 'completado' : 'enviado', sent_at: new Date().toISOString() }).eq('id', d.id);
   try {
