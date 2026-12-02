@@ -1231,6 +1231,13 @@ export default function Admin() {
           </div>
         )}
         <BookingEditForm key={`edit-${b.id}-${b.updated_at ?? ""}`} booking={b} contacts={contacts.map((c) => ({ id: c.id, nombre: c.nombre, email: c.email ?? null, phone: c.phone ?? null }))} onSaved={(patch) => setBookings((prev) => prev.map((r) => (r.id === b.id ? { ...r, ...patch } : r)))} />
+        {!b.event_id && b.status !== "confirmada" && b.status !== "cancelada" && !b.paid_amount_cents && (
+          <section aria-labelledby="no-deposit-title" className="mt-6 rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm">
+            <h3 id="no-deposit-title" className="font-heading font-semibold text-foreground">Actividad privada · reservar sin señal</h3>
+            <p className="mt-1 text-muted-foreground">Confirma la reserva sin cobrar señal. El pago completo queda pendiente para el día de la actividad y podrás enviar el dossier.</p>
+            <Button size="sm" variant="hero" className="mt-3 min-h-11" onClick={() => { if (window.confirm("¿Confirmar esta reserva privada sin señal?")) void updateStatus("bookings", b.id, "confirmada"); }}>Confirmar sin señal</Button>
+          </section>
+        )}
         <div className="mt-6"><StatusSelect table="bookings" id={b.id} value={b.status} /></div>
         <NotesField key={b.id} id={b.id} value={b.admin_notes} onSave={(n) => updateNotes("bookings", b.id, n)} />
         <DossierPanel key={`dossier-${b.id}`} booking={b} defaultRules={(ev as { rules?: string | null } | undefined)?.rules ?? null} />

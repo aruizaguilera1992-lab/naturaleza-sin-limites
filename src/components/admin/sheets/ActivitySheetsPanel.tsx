@@ -154,7 +154,7 @@ function Editor({ row, contacts, catalog, onSaved, onDeleted, onOpenBooking, pre
         </ol>
         {row?.booking_id && onOpenBooking && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
-            <span className="text-foreground">Reserva creada. Siguiente paso: enviar el enlace de la señal.</span>
+            <span className="text-foreground">Reserva creada. Siguiente paso: enviar el enlace de la señal o confirmarla sin señal.</span>
             <Button size="sm" variant="hero" className="min-h-11" onClick={() => { if (row.booking_id) onOpenBooking(row.booking_id); }}>Abrir reserva</Button>
           </div>
         )}

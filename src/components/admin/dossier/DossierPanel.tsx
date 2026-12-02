@@ -100,7 +100,7 @@ export function DossierPanel({ booking, defaultRules }: Props) {
         <h3 id="dossier-title" className="font-heading font-semibold text-foreground">Dossier · Pasos a seguir</h3>
         <span className="rounded-full border border-primary/50 px-2 py-0.5 text-xs text-primary">{statusLabel}</span>
       </div>
-      {!paid && <p className="mb-3 text-sm text-muted-foreground">Disponible cuando la reserva esté pagada.</p>}
+      {!paid && <p className="mb-3 text-sm text-muted-foreground">Disponible cuando la reserva esté pagada o confirmada sin señal.</p>}
       {loading && <p role="status" className="mb-3 text-sm text-muted-foreground">Cargando formulario de la actividad…</p>}
       <fieldset disabled={!paid || busy || loading} className="space-y-4">
         {src && (
