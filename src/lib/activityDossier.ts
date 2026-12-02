@@ -115,15 +115,9 @@ export function defaultDossier(activity: string, rules?: string | null): Dossier
   };
 }
 
-const DOC = /^([0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z]|[A-Z0-9]{6,12})$/i;
 export function participantErrors(p: DossierParticipant): string[] {
   const e: string[] = [];
   if (p.fullName.trim().length < 3) e.push('Nombre y apellidos');
-  if (!DOC.test(p.docId.trim())) e.push('DNI/NIE o pasaporte');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.birthDate)) e.push('Fecha de nacimiento');
-  if (p.phone.replace(/\D/g, '').length < 9) e.push('Teléfono');
-  if (p.emergencyName.trim().length < 2) e.push('Contacto de emergencia');
-  if (p.emergencyPhone.replace(/\D/g, '').length < 9) e.push('Teléfono de emergencia');
   return e;
 }
 
@@ -163,7 +157,7 @@ export function canyoningParticipantErrors(p: DossierParticipant): string[] {
 }
 
 export function whatsappDossierText(name: string | null, activity: string, link: string) {
-  return `Hola${name ? ` ${name}` : ''}, aquí tienes los pasos a seguir para ${activity}: qué necesitas, normas, el grupo de WhatsApp y el registro para el seguro. Complétalo aquí: ${link}`;
+  return `Hola${name ? ` ${name}` : ''}, aquí tienes los pasos a seguir para ${activity}: qué necesitas, normas, el grupo de WhatsApp y la ficha de participación. Complétalo aquí: ${link}`;
 }
 
 /** Optional rental/extra items the customer can request in the dossier. */

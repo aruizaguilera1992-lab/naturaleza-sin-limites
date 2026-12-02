@@ -47,7 +47,7 @@ describe('dossier', () => {
   it('escarpín usa la tabla cuando exista', () => {
     expect(suggestBootie(42, [{ size: '42-43', footMin: 42, footMax: 43 }])).toBe('42-43');
   });
-  it('exige datos del seguro', () => { expect(participantErrors(ok)).toEqual([]); expect(participantErrors({ ...ok, docId: '' , emergencyPhone: '1' })).toEqual(['DNI/NIE o pasaporte', 'Teléfono de emergencia']); });
+  it('solo exige el nombre, sin datos del seguro', () => { expect(participantErrors({ ...ok, docId: '', emergencyPhone: '1' })).toEqual([]); expect(participantErrors({ ...ok, fullName: '' })).toEqual(['Nombre y apellidos']); });
   it('detecta barranquismo', () => { expect(isCanyoning('Río Guadalmina · Barranquismo')).toBe(true); expect(isCanyoning('Vía ferrata')).toBe(false); });
 });
 
