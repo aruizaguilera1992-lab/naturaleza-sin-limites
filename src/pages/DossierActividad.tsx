@@ -81,7 +81,7 @@ export default function DossierActividad() {
         {state === 'loading' && <p className="text-muted-foreground">Cargando…</p>}
         {state === 'off' && <div className="rounded-xl border border-border bg-card p-8 text-center"><h1 className="font-heading text-2xl font-bold text-foreground">Este enlace ya no está disponible</h1><p className="mt-2 text-muted-foreground">Escríbenos por WhatsApp y te enviamos uno nuevo.</p></div>}
         {state === 'ok' && d && (<div className="space-y-6">
-          <header><p className="text-xs uppercase tracking-[0.2em] text-primary">Pasos a seguir</p><h1 className="mt-2 font-heading text-3xl font-bold text-foreground">{d.activity}</h1>{d.date && <p className="mt-1 text-muted-foreground">{new Date(d.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>}{d.content.notes && <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">{d.content.notes}</p>}</header>
+          <header><p className="text-xs uppercase tracking-[0.2em] text-primary">Pasos a seguir</p><h1 className="mt-2 font-heading text-3xl font-bold text-foreground">{d.activity}</h1>{d.date && <p className="mt-1 text-muted-foreground">{new Date(d.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>}{d.content.notes && <DossierNotes text={d.content.notes} />}</header>
           <p className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm text-foreground"><Users className="h-5 w-5 shrink-0 text-primary" />Cada participante rellena sus propios datos con este enlace. Compártelo en el grupo de WhatsApp. {d.registered > 0 && <span className="font-semibold">Ya se han registrado {d.registered}{Number(d.people) > 0 ? ` de ${Number(d.people)}` : ''} participantes.</span>}</p>
           {done && <div className="rounded-xl border border-primary/50 bg-primary/10 p-5 text-foreground"><p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5 text-primary" />Datos de {done} recibidos. ¡Gracias!</p><p className="mt-1 text-sm text-muted-foreground">Si tienes que corregir algo, escríbenos por WhatsApp.</p><Button className="mt-3" variant="outline" onClick={another}><UserPlus className="mr-1 h-4 w-4" />Registrar a otra persona</Button></div>}
           {whatsappGroup && <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-5"><div><h2 className="font-heading text-lg font-semibold text-foreground">Grupo de WhatsApp de la actividad</h2><p className="text-sm text-muted-foreground">Avisos, hora y punto de encuentro con el guía y el grupo.</p></div><Button asChild><a href={whatsappGroup} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-1 h-4 w-4" />Unirme al grupo</a></Button></section>}
@@ -110,6 +110,35 @@ export default function DossierActividad() {
         </div>)}
       </main>
       <Footer />
+    </div>
+  );
+}
+
+function DossierNotes({ text }: { text: string }) {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  return (
+    <div className="mt-4 grid gap-3 sm:grid-cols-[auto_1fr]">
+      {lines.map((line, i) => {
+        const m = line.match(/^(Duración|Incluido):\s*(.*)$/);
+        if (m?.[1] === 'Duración') return (
+          <div key={i} className="self-start rounded-lg border border-primary/40 bg-primary/10 px-4 py-3">
+            <p className="text-xs uppercase tracking-[0.15em] text-primary">Duración</p>
+            <p className="mt-1 font-heading text-lg font-semibold text-foreground">{m[2]}</p>
+          </div>
+        );
+        if (m?.[1] === 'Incluido') {
+          const items = m[2].split(/\.\s*,\s*|,\s+(?=[A-ZÁÉÍÓÚÑ])/).map((x) => x.trim().replace(/\.$/, '')).filter(Boolean);
+          return (
+            <div key={i} className="rounded-lg border border-border bg-card/60 px-4 py-3">
+              <p className="text-xs uppercase tracking-[0.15em] text-primary">Incluido</p>
+              <ul className="mt-2 space-y-1.5">
+                {items.map((it) => <li key={it} className="flex gap-2 text-sm text-foreground"><span className="text-primary">✓</span><span>{it}</span></li>)}
+              </ul>
+            </div>
+          );
+        }
+        return <p key={i} className="text-sm text-muted-foreground sm:col-span-2">{line}</p>;
+      })}
     </div>
   );
 }
