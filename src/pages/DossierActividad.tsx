@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { UserPlus, CheckCircle2, MessageCircle, Users } from 'lucide-react';
+import { UserPlus, CheckCircle2, MessageCircle, Users, CalendarDays, Clock, Check } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { Button } from '@/components/ui/button';
@@ -90,9 +90,18 @@ export default function DossierActividad() {
         {state === 'loading' && <p className="text-muted-foreground">Cargando…</p>}
         {state === 'off' && <div className="rounded-xl border border-border bg-card p-8 text-center"><h1 className="font-heading text-2xl font-bold text-foreground">Este enlace ya no está disponible</h1><p className="mt-2 text-muted-foreground">Escríbenos por WhatsApp y te enviamos uno nuevo.</p></div>}
         {state === 'ok' && d && (<div className="space-y-6">
-          <header><p className="text-xs uppercase tracking-[0.2em] text-primary">Pasos a seguir</p><h1 className="mt-2 font-heading text-3xl font-bold text-foreground">{d.activity}</h1>{d.date && <p className="mt-1 text-muted-foreground">{new Date(d.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>}{d.content.notes && <DossierNotes text={d.content.notes} />}</header>
-          {profile && <LevelVisualStrip className="w-full" level={profile.level} minAge={profile.minAge} fitness={profile.fitness} experience={profile.experience} />}
-          {(() => { const stock = profile?.photo && !profile.photo.startsWith('storage:') ? levelOfferPhotos[profile.photo] : null; const src = photoUrl ?? stock?.src; return src ? <figure className="overflow-hidden rounded-xl border border-border"><img src={src} alt={stock?.alt ?? d.activity} className="w-full object-cover" loading="lazy" />{stock && <figcaption className="px-3 py-2 text-xs text-muted-foreground">Foto ilustrativa: <a href={stock.fuente} target="_blank" rel="noopener noreferrer" className="underline">{stock.autor}</a>, {stock.licencia}</figcaption>}</figure> : null; })()}
+          <header>
+            <p className="text-xs uppercase tracking-[0.2em] text-primary">Pasos a seguir</p>
+            <h1 className="mt-2 font-heading text-3xl sm:text-4xl font-bold text-foreground">{d.activity}</h1>
+            {(() => { const n = parseNotes(d.content.notes); const facts = [d.date && { icon: CalendarDays, text: new Date(d.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }, n.duration && { icon: Clock, text: n.duration }].filter(Boolean) as { icon: typeof Clock; text: string }[];
+              return (<>
+                {facts.length > 0 && <ul className="mt-5 flex flex-wrap gap-2">{facts.map(({ icon: I, text }) => <li key={text} className="flex items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1.5 text-sm text-foreground"><I className="h-4 w-4 text-primary" />{text}</li>)}</ul>}
+                {profile && <LevelVisualStrip className="mt-6 w-full" level={profile.level} minAge={profile.minAge} fitness={profile.fitness} experience={profile.experience} />}
+                <div className="mt-6">{(() => { const stock = profile?.photo && !profile.photo.startsWith('storage:') ? levelOfferPhotos[profile.photo] : null; const src = photoUrl ?? stock?.src; return src ? <figure className="overflow-hidden rounded-xl border border-border"><img src={src} alt={stock?.alt ?? d.activity} className="w-full object-cover" loading="lazy" />{stock && <figcaption className="px-3 py-2 text-xs text-muted-foreground">Foto ilustrativa: <a href={stock.fuente} target="_blank" rel="noopener noreferrer" className="underline">{stock.autor}</a>, {stock.licencia}</figcaption>}</figure> : null; })()}</div>
+                {n.includes.length > 0 && <section className="mt-6 border-t border-border pt-5"><h2 className="flex items-center gap-2 font-heading text-lg font-semibold text-foreground"><Check className="h-5 w-5 text-primary" />Incluye</h2><ul className="mt-3 space-y-2">{n.includes.map((it) => <li key={it} className="flex gap-2 text-sm text-foreground/90"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{it}</li>)}</ul></section>}
+                {n.other.map((l) => <p key={l} className="mt-3 text-sm text-muted-foreground">{l}</p>)}
+              </>); })()}
+          </header>
           <p className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm text-foreground"><Users className="h-5 w-5 shrink-0 text-primary" />Cada participante rellena sus propios datos con este enlace. Compártelo en el grupo de WhatsApp. {d.registered > 0 && <span className="font-semibold">Ya se han registrado {d.registered}{Number(d.people) > 0 ? ` de ${Number(d.people)}` : ''} participantes.</span>}</p>
           {done && <div className="rounded-xl border border-primary/50 bg-primary/10 p-5 text-foreground"><p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5 text-primary" />Datos de {done} recibidos. ¡Gracias!</p><p className="mt-1 text-sm text-muted-foreground">Si tienes que corregir algo, escríbenos por WhatsApp.</p><Button className="mt-3" variant="outline" onClick={another}><UserPlus className="mr-1 h-4 w-4" />Registrar a otra persona</Button></div>}
           {whatsappGroup && <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-5"><div><h2 className="font-heading text-lg font-semibold text-foreground">Grupo de WhatsApp de la actividad</h2><p className="text-sm text-muted-foreground">Avisos, hora y punto de encuentro con el guía y el grupo.</p></div><Button asChild><a href={whatsappGroup} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-1 h-4 w-4" />Unirme al grupo</a></Button></section>}
@@ -125,31 +134,13 @@ export default function DossierActividad() {
   );
 }
 
-function DossierNotes({ text }: { text: string }) {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-  return (
-    <div className="mt-4 grid gap-3 sm:grid-cols-[auto_1fr]">
-      {lines.map((line, i) => {
-        const m = line.match(/^(Duración|Incluido):\s*(.*)$/);
-        if (m?.[1] === 'Duración') return (
-          <div key={i} className="self-start rounded-lg border border-primary/40 bg-primary/10 px-4 py-3">
-            <p className="text-xs uppercase tracking-[0.15em] text-primary">Duración</p>
-            <p className="mt-1 font-heading text-lg font-semibold text-foreground">{m[2]}</p>
-          </div>
-        );
-        if (m?.[1] === 'Incluido') {
-          const items = m[2].split(/\.\s*,\s*|,\s+(?=[A-ZÁÉÍÓÚÑ])/).map((x) => x.trim().replace(/\.$/, '')).filter(Boolean);
-          return (
-            <div key={i} className="rounded-lg border border-border bg-card/60 px-4 py-3">
-              <p className="text-xs uppercase tracking-[0.15em] text-primary">Incluido</p>
-              <ul className="mt-2 space-y-1.5">
-                {items.map((it) => <li key={it} className="flex gap-2 text-sm text-foreground"><span className="text-primary">✓</span><span>{it}</span></li>)}
-              </ul>
-            </div>
-          );
-        }
-        return <p key={i} className="text-sm text-muted-foreground sm:col-span-2">{line}</p>;
-      })}
-    </div>
-  );
+function parseNotes(text?: string) {
+  const out = { duration: '', includes: [] as string[], other: [] as string[] };
+  for (const line of (text ?? '').split('\n').map((l) => l.trim()).filter(Boolean)) {
+    const m = line.match(/^(Duración|Incluido):\s*(.*)$/);
+    if (m?.[1] === 'Duración') out.duration = m[2];
+    else if (m?.[1] === 'Incluido') out.includes = m[2].split(/\.\s*,\s*|,\s+(?=[A-ZÁÉÍÓÚÑ])/).map((x) => x.trim().replace(/\.$/, '')).filter(Boolean);
+    else out.other.push(line);
+  }
+  return out;
 }
