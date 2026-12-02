@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, Flame, GraduationCap, ShieldCheck } from 'lucide-react';
+import { Flame, GraduationCap, ShieldCheck } from 'lucide-react';
 import { HeroYoutubeBackground } from '@/components/HeroYoutubeBackground';
 
 
@@ -135,24 +135,6 @@ export function HeroSection() {
         </motion.div>
       </div>
 
-      {/* Scroll Indicator */}
-      <motion.a href="#propuesta" initial={{
-      opacity: 0
-    }} animate={{
-      opacity: 1
-    }} transition={{
-      delay: 1.2,
-      duration: 0.6
-    }} className="absolute bottom-8 left-1/2 z-10 -translate-x-1/2 text-foreground/60 hover:text-primary transition-colors cursor-pointer">
-        <motion.div animate={{
-        y: [0, 10, 0]
-      }} transition={{
-        repeat: Infinity,
-        duration: 1.5
-      }}>
-          <ChevronDown className="h-8 w-8" />
-        </motion.div>
-      </motion.a>
     </section>;
 }
 
