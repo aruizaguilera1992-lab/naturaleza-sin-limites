@@ -316,6 +316,13 @@
       "when": 1796043410692,
       "tag": "0044_private_dossier_authorizations",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796206853728,
+      "tag": "0045_deposit_intent_recovery_hash",
+      "breakpoints": true
     }
   ]
 }

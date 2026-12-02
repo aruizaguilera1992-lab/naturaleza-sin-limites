@@ -81,11 +81,11 @@ export default function ReservarActividad() {
   const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
-    const id = requestedEventId ? savedDepositIntent(requestedEventId) : null;
+    const saved = requestedEventId ? savedDepositIntent(requestedEventId) : null;
     setRecoveredToken(null); setRecoveryNotice(null);
-    if (id) {
+    if (saved) {
       setRecoveryNotice("Comprobando tu reserva anterior…");
-      void supabase.functions.invoke("create-activity-deposit", { body: { action: "recover", requestId: id } })
+      void supabase.functions.invoke("create-activity-deposit", { body: { action: "recover", requestId: saved.id, recoveryKey: saved.recoveryKey } })
         .then(async ({ data, error }) => {
           const ctx = (error as { context?: Response } | null)?.context;
           const reason = ctx && typeof ctx.json === "function" ? (await ctx.json().catch(() => null))?.reason : undefined;
@@ -290,8 +290,8 @@ export default function ReservarActividad() {
           origin: window.location.origin,
       };
       const attempt = async () => {
-        const requestId = await depositIntentId(depositBody);
-        const res = await supabase.functions.invoke("create-activity-deposit", { body: { ...depositBody, requestId } });
+        const { id: requestId, recoveryKey } = await depositIntentId(depositBody);
+        const res = await supabase.functions.invoke("create-activity-deposit", { body: { ...depositBody, requestId, recoveryKey } });
         return { ...res, detail: res.error ? await readFnError(res.error) : null };
       };
       let { data, error: fnError, detail } = await attempt();

@@ -14,6 +14,8 @@ const phoneRegex = /^[+]?[\d\s()./-]{9,20}$/;
 
 export const BodySchema = z.object({
   requestId: z.string().uuid(),
+  // Browser-held secret proving the caller created this intent; only its hash is stored.
+  recoveryKey: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   category: z.string().min(2).max(40),
   slug: z.string().min(1).max(80),
   participants: z.number().int().min(1).max(MAX_STANDARD_GROUP),
@@ -127,12 +129,12 @@ const REASON_MESSAGES: Record<string, string> = {
 
 export async function handleDeposit(raw: unknown, deps: Deps): Promise<Result> {
   if (raw && typeof raw === "object" && (raw as { action?: unknown }).action === "recover") {
-    const recovery = z.object({ action: z.literal("recover"), requestId: z.string().uuid() }).strict().safeParse(raw);
+    const recovery = z.object({ action: z.literal("recover"), requestId: z.string().uuid(), recoveryKey: z.string().regex(/^[0-9a-f]{64}$/) }).strict().safeParse(raw);
     if (!recovery.success) return { status: 400, body: { error: "Referencia no válida" } };
     const { data: intent, error } = await deps.db.from("deposit_intents")
-      .select("booking_id,payment_request_id").eq("id", recovery.data.requestId).maybeSingle();
+      .select("booking_id,payment_request_id,recovery_hash").eq("id", recovery.data.requestId).maybeSingle();
     if (error) return { status: 500, body: { error: "No se pudo comprobar la reserva" } };
-    if (!intent) return { status: 404, body: { error: "Referencia no disponible" } };
+    if (!intent || !intent.recovery_hash || intent.recovery_hash !== await sha256Hex(recovery.data.recoveryKey)) return { status: 404, body: { error: "Referencia no disponible" } };
     const { data: payment, error: paymentError } = await deps.db.from("payment_requests")
       .select("token,status,environment").eq("id", intent.payment_request_id).single();
     if (paymentError || !payment) return { status: 500, body: { error: "No se pudo comprobar el pago" } };
@@ -180,14 +182,19 @@ export async function handleDeposit(raw: unknown, deps: Deps): Promise<Result> {
   }
 
   const activityLabel = `${activity.category} · ${activity.name}`;
+  const { recoveryKey, ...intentBody } = body;
   const { data: intent, error: intentError } = await db.rpc("create_deposit_intent", {
     _id: body.requestId,
-    _payload: { ...body, message: body.message ?? null, preferredDate: undefined,
+    _payload: { ...intentBody, message: body.message ?? null, preferredDate: undefined,
       activityLabel, catalogueUnitCents: Math.round(activity.pricePerPerson * 100) },
   });
   if (intentError || !intent) return { status: 500, body: { error: "No se pudo preparar la reserva. Reintenta con la misma intención." } };
   if (!intent.ok) return { status: 409, body: { reason: intent.reason,
     error: REASON_MESSAGES[intent.reason] ?? "La intención no coincide o ha caducado. Revisa la reserva antes de iniciar otra.", freeSeats: intent.free_seats } };
+  if (recoveryKey && !intent.reused) {
+    await db.from("deposit_intents").update({ recovery_hash: await sha256Hex(recoveryKey) })
+      .eq("id", body.requestId).is("recovery_hash", null);
+  }
   const booking = { id: intent.booking_id };
   const request = { token: intent.token };
   const event = { starts_at: intent.starts_at };
@@ -217,4 +224,9 @@ export async function handleDeposit(raw: unknown, deps: Deps): Promise<Result> {
   });
 
   return { status: 200, body: { token: request.token, amountCents: depositCents, totalCents } };
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, "0")).join("");
 }

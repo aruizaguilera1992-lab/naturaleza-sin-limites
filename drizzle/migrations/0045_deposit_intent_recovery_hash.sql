@@ -1,0 +1,1 @@
+ALTER TABLE public.deposit_intents ADD COLUMN IF NOT EXISTS recovery_hash text;
