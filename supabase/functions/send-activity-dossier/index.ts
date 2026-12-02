@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { sendTrackedNotification } from '../_shared/email.ts';
+import { renderDossierEmail } from '../_shared/dossierEmail.ts';
 import { isTrustedSiteOrigin } from '../_shared/siteOrigins.ts';
 import { appleMapsUrl, extractUrl, googleMapsUrl, isShortMapLink, resolveMapsLink, textWithoutUrl } from '../_shared/meetingPointLinks.ts';
 
@@ -37,13 +38,7 @@ Deno.serve(async (req) => {
     const btns = url ? `<div><a href="${esc(googleMapsUrl(label))}" style="${mapBtn};background:#FF6B35;color:#ffffff">Abrir en Google Maps</a>${appleHref ? `<a href="${esc(appleHref)}" style="${mapBtn};background:#1A1A1A;color:#ffffff">Abrir en Apple Maps</a>` : ''}</div>` : '';
     return `<tr><td style="padding:6px 12px 6px 0;color:#FF6B35;font-weight:bold;white-space:nowrap">${esc(s.time)}</td><td style="padding:6px 0">${esc(name ? `${base} — ${name}` : base)}${btns}</td></tr>`;
   }))).join('');
-  const html = `<div style="background:#ffffff;font-family:Arial,sans-serif;color:#1A1A1A"><div style="max-width:600px;margin:0 auto"><div style="background:#1A1A1A;color:#fff;padding:20px 24px;border-bottom:4px solid #FF6B35"><strong>Naturaleza Sin Límites</strong></div><div style="padding:24px">
-<h1 style="font-size:22px;margin:0 0 6px">Pasos a seguir</h1><p style="margin:0 0 18px;color:#555">${esc(b.activity)}${b.preferred_date ? ` · ${esc(b.preferred_date)}` : ''}</p>
-${waGroup ? `<p style="margin:0 0 18px"><a href="${esc(waGroup)}" style="display:inline-block;background:#25D366;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Unirme al grupo de WhatsApp de la actividad</a></p>` : ''}
-<h2 style="font-size:16px">Qué necesitas</h2><ul>${li(c.needs)}</ul><h2 style="font-size:16px">Normas de participación</h2><ul>${li(c.rules)}</ul>
-<p style="margin:18px 0">Completa la <strong>ficha de participación</strong> de cada participante: medidas para preparar el equipo${c.canyoning ? ' (neopreno y escarpines incluidos)' : ''} y, si hay menores, la autorización firmada:</p>
-<p><a href="${esc(link)}" style="display:inline-block;background:#FF6B35;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Completar ficha</a></p>
-<p style="font-size:13px;color:#777">Enlace personal: ${esc(link)}<br>Dudas: WhatsApp +34 685 60 95 42</p></div></div></div>`;
+  const html = renderDossierEmail({ activity: String(b.activity ?? 'Tu actividad'), date: b.preferred_date ? String(b.preferred_date) : null, link, needs: Array.isArray(c.needs) ? c.needs : [], rules: Array.isArray(c.rules) ? c.rules : [], scheduleRows: sched, whatsappGroup: waGroup, canyoning: !!c.canyoning });
   await db.from('activity_dossiers').update({ status: d.status === 'completado' ? 'completado' : 'enviado', sent_at: new Date().toISOString() }).eq('id', d.id);
   try {
     const r = await sendTrackedNotification(db, { kind: 'dossier_actividad', dedupeKey: `dossier:${d.id}:${p.send_id}`, recipients: [p.email], subject: `Pasos a seguir: ${String(b.activity ?? 'tu actividad').slice(0, 150)}`, html, bookingId: d.booking_id });
