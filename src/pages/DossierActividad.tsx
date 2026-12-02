@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Plus, Trash2, CheckCircle2, MessageCircle } from 'lucide-react';
+import { UserPlus, CheckCircle2, MessageCircle, Users } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { Button } from '@/components/ui/button';
@@ -10,8 +10,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { participantErrors, ferrataParticipantErrors, canyoningParticipantErrors, equipmentParticipantErrors, dossierDiscipline, normalizeDossierForm, safeWhatsappGroup, suggestBootie, suggestWetsuit, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
 import { ParticipantMeasurements } from '@/components/shared/ParticipantMeasurements';
 
-const blank = (): DossierParticipant => ({ fullName: '', docId: '', birthDate: '', phone: '', emergencyName: '', emergencyPhone: '', health: '' });
-type Data = { content: DossierContent; status: string; participants: DossierParticipant[]; activity: string; date: string | null; people: string | null };
+const blank = (): DossierParticipant => ({ fullName: '' });
+type Data = { content: DossierContent; status: string; registered: number; activity: string; date: string | null; people: string | null };
 
 export default function DossierActividad() {
   const { token = '' } = useParams();
@@ -19,7 +19,7 @@ export default function DossierActividad() {
   const [d, setD] = useState<Data | null>(null);
   const [ps, setPs] = useState<DossierParticipant[]>([blank()]);
   const [rulesOk, setRulesOk] = useState(false); const [rgpd, setRgpd] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null); const [done, setDone] = useState(false); const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null); const [done, setDone] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<number | null>(null);
   const discipline = dossierDiscipline(d?.content.discipline, d?.activity ?? '', d?.content);
   const ferrata = discipline === 'ferratas';
@@ -32,8 +32,7 @@ export default function DossierActividad() {
     supabase.rpc('get_activity_dossier' as never, { _token: token } as never).then(({ data, error }) => {
       const r = data as unknown as ({ available?: boolean } & Data) | null;
       if (error || !r?.available) { setState('off'); return; }
-      setD({ ...r, content: normalizeDossierForm(r.content, dossierDiscipline(r.content.discipline, r.activity, r.content)) }); const n = Math.min(20, Math.max(1, Number(r.people) || 1));
-      setPs(r.participants?.length ? r.participants : Array.from({ length: n }, blank)); setDone(r.status === 'completado'); setState('ok');
+      setD({ ...r, content: normalizeDossierForm(r.content, dossierDiscipline(r.content.discipline, r.activity, r.content)) }); setState('ok');
     });
   }, [token]);
 
@@ -56,13 +55,19 @@ export default function DossierActividad() {
     finally { setUploading(null); }
   };
   const submit = async () => {
-    const errs = ps.map((p) => [...participantErrors(p), ...(canyoning ? canyoningParticipantErrors(p) : ferrata ? ferrataParticipantErrors(p) : equipmentOnly ? equipmentParticipantErrors(p) : [])]).map((e, i) => (e.length ? `Participante ${i + 1}: ${e.join(', ')}` : '')).filter(Boolean);
+    const errs = ps.map((p) => [...participantErrors(p), ...(canyoning ? canyoningParticipantErrors(p) : ferrata ? ferrataParticipantErrors(p) : equipmentOnly ? equipmentParticipantErrors(p) : [])]).map((e) => e.join(', ')).filter(Boolean);
     if (errs.length) { setMsg(`Revisa: ${errs.join(' · ')}`); return; }
     if (!rulesOk || !rgpd) { setMsg('Acepta las normas y el tratamiento de los datos.'); return; }
     setBusy(true); setMsg(null);
-    const { data } = await supabase.rpc('submit_activity_dossier' as never, { _token: token, _participants: ps, _rgpd: true } as never);
+    const { data } = await supabase.rpc('add_dossier_participant' as never, { _token: token, _participant: ps[0], _rgpd: true } as never);
     setBusy(false);
-    if ((data as unknown as { ok?: boolean })?.ok) { setDone(true); window.scrollTo({ top: 0, behavior: 'smooth' }); } else setMsg('No se pudo enviar. Revisa los datos o escríbenos por WhatsApp.');
+    const res = data as unknown as { ok?: boolean; registered?: number } | null;
+    if (res?.ok) {
+      setDone(ps[0].fullName.trim()); setD((cur) => cur && { ...cur, registered: res.registered ?? cur.registered + 1 });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else setMsg('No se pudo enviar. Revisa los datos o escríbenos por WhatsApp.');
+  };
+  const another = () => { setPs([blank()]); setRulesOk(false); setRgpd(false); setDone(null); setMsg(null); window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const f = (i: number, k: keyof DossierParticipant, label: string, type = 'text') => (
@@ -77,32 +82,31 @@ export default function DossierActividad() {
         {state === 'off' && <div className="rounded-xl border border-border bg-card p-8 text-center"><h1 className="font-heading text-2xl font-bold text-foreground">Este enlace ya no está disponible</h1><p className="mt-2 text-muted-foreground">Escríbenos por WhatsApp y te enviamos uno nuevo.</p></div>}
         {state === 'ok' && d && (<div className="space-y-6">
           <header><p className="text-xs uppercase tracking-[0.2em] text-primary">Pasos a seguir</p><h1 className="mt-2 font-heading text-3xl font-bold text-foreground">{d.activity}</h1>{d.date && <p className="mt-1 text-muted-foreground">{new Date(d.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>}{d.content.notes && <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">{d.content.notes}</p>}</header>
-          {done && <p className="flex items-center gap-2 rounded-xl border border-primary/50 bg-primary/10 p-4 text-foreground"><CheckCircle2 className="h-5 w-5 text-primary" />Registro recibido. Puedes corregirlo y volver a enviarlo.</p>}
+          <p className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm text-foreground"><Users className="h-5 w-5 shrink-0 text-primary" />Cada participante rellena sus propios datos con este enlace. Compártelo en el grupo de WhatsApp. {d.registered > 0 && <span className="font-semibold">Ya se han registrado {d.registered}{Number(d.people) > 0 ? ` de ${Number(d.people)}` : ''} participantes.</span>}</p>
+          {done && <div className="rounded-xl border border-primary/50 bg-primary/10 p-5 text-foreground"><p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5 text-primary" />Datos de {done} recibidos. ¡Gracias!</p><p className="mt-1 text-sm text-muted-foreground">Si tienes que corregir algo, escríbenos por WhatsApp.</p><Button className="mt-3" variant="outline" onClick={another}><UserPlus className="mr-1 h-4 w-4" />Registrar a otra persona</Button></div>}
           {whatsappGroup && <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-5"><div><h2 className="font-heading text-lg font-semibold text-foreground">Grupo de WhatsApp de la actividad</h2><p className="text-sm text-muted-foreground">Avisos, hora y punto de encuentro con el guía y el grupo.</p></div><Button asChild><a href={whatsappGroup} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-1 h-4 w-4" />Unirme al grupo</a></Button></section>}
           <section className="grid gap-4 md:grid-cols-2">
             <details className="group self-start rounded-xl border border-border bg-card p-5"><summary className="flex cursor-pointer list-none items-center justify-between font-heading text-lg font-semibold text-foreground">Qué necesitas<span aria-hidden="true" className="text-primary transition-transform group-open:rotate-180">▾</span></summary><div className="mt-3"><ul className="list-disc space-y-1 pl-5 text-foreground">{d.content.needs.map((n, i) => <li key={i}>{n}</li>)}</ul></div></details>
             <details className="group self-start rounded-xl border border-border bg-card p-5"><summary className="flex cursor-pointer list-none items-center justify-between font-heading text-lg font-semibold text-foreground">Normas de participación<span aria-hidden="true" className="text-primary transition-transform group-open:rotate-180">▾</span></summary><div className="mt-3"><ul className="list-disc space-y-1 pl-5 text-foreground">{d.content.rules.map((n, i) => <li key={i}>{n}</li>)}</ul></div></details>
           </section>
-          <section className="rounded-lg border border-border bg-card p-5"><h2 className="font-heading text-lg font-semibold text-foreground">{canyoning ? 'Ficha de medidas · Barranquismo' : ferrata ? 'Ficha de medidas · Vía ferrata' : discipline === 'espeleologia' ? 'Ficha de participación · Espeleología' : discipline === 'escalada' ? 'Ficha de participación · Escalada' : 'Ficha de participación'}</h2>
-            {measurements && <><p className="mt-1 font-heading text-sm text-primary">Naturaleza Sin Límites</p><p className="mt-2 text-sm text-muted-foreground">Rellena una ficha por cada participante, adulto o menor. Estas medidas nos ayudan a preparar el equipo y valorar si el recorrido se adapta a cada persona.</p></>}
+          {!done && <section className="rounded-lg border border-border bg-card p-5"><h2 className="font-heading text-lg font-semibold text-foreground">{canyoning ? 'Ficha de medidas · Barranquismo' : ferrata ? 'Ficha de medidas · Vía ferrata' : discipline === 'espeleologia' ? 'Ficha de participación · Espeleología' : discipline === 'escalada' ? 'Ficha de participación · Escalada' : 'Ficha de participación'}</h2>
+            {measurements && <><p className="mt-1 font-heading text-sm text-primary">Naturaleza Sin Límites</p><p className="mt-2 text-sm text-muted-foreground">Rellena tus datos. Si registras a un menor a tu cargo, envía su ficha y después pulsa «Registrar a otra persona». Estas medidas nos ayudan a preparar el equipo y valorar si el recorrido se adapta a cada persona.</p></>}
             <div className="mt-4 space-y-5">{ps.map((_, i) => (
-              <fieldset key={i} disabled={uploading !== null || busy} className="min-w-0 rounded-lg border border-border p-4"><legend className="px-2 font-heading text-sm font-semibold text-primary">Participante {i + 1}</legend>
+              <fieldset key={i} disabled={uploading !== null || busy} className="min-w-0 rounded-lg border border-border p-4"><legend className="px-2 font-heading text-sm font-semibold text-primary">Datos del participante</legend>
                 {f(i, 'fullName', 'Nombre y apellidos')}
                 {measurements && <ParticipantMeasurements canyoning={canyoning} equipmentOnly={equipmentOnly} participant={ps[i]} index={i} update={(key, value) => upd(i, key, value)} attach={(file) => { void attach(i, file); }} uploading={uploading === i} />}
                 {<div className="mt-3"><p className="text-sm font-medium text-foreground">¿Necesitas algo más?</p>
                   {(d.content.extras?.length ?? 0) > 0 && <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{(d.content.extras ?? []).map((x) => <label key={x} className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" checked={(ps[i].extras ?? []).includes(x)} onChange={(e) => setPs(ps.map((p, j) => (j === i ? { ...p, extras: e.target.checked ? [...(p.extras ?? []), x] : (p.extras ?? []).filter((y) => y !== x) } : p)))} />{x}</label>)}</div>}
                   <div className="mt-2">{f(i, 'extrasNote', 'Otra necesidad (opcional)')}</div></div>}
-                {ps.length > 1 && <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setPs(ps.filter((__, j) => j !== i))}><Trash2 className="mr-1 h-4 w-4" />Quitar</Button>}
               </fieldset>))}
-              {ps.length < 20 && <Button type="button" disabled={uploading !== null || busy} variant="outline" onClick={() => setPs([...ps, blank()])}><Plus className="mr-1 h-4 w-4" />Añadir participante</Button>}
             </div>
             <div className="mt-5 space-y-2 text-sm text-foreground">
               <label className="flex gap-2"><input type="checkbox" checked={rulesOk} onChange={(e) => setRulesOk(e.target.checked)} />He leído y acepto las normas de participación.</label>
               <label className="flex gap-2"><input type="checkbox" checked={rgpd} onChange={(e) => setRgpd(e.target.checked)} />Autorizo el uso de estos datos solo para preparar la actividad, según la política de privacidad.</label>
             </div>
             {msg && <p className="mt-3 text-sm text-destructive">{msg}</p>}
-            <Button className="mt-4 w-full" disabled={busy || uploading !== null} onClick={submit}>{done ? 'Actualizar registro' : 'Enviar registro'}</Button>
-          </section>
+            <Button className="mt-4 w-full" disabled={busy || uploading !== null} onClick={submit}>Enviar mis datos</Button>
+          </section>}
         </div>)}
       </main>
       <Footer />

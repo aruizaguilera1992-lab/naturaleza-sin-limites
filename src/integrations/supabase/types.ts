@@ -1389,6 +1389,10 @@ export type Database = {
         }
         Returns: Json
       }
+      add_dossier_participant: {
+        Args: { _participant: Json; _rgpd: boolean; _token: string }
+        Returns: Json
+      }
       admin_delete_activity_event: { Args: { _id: string }; Returns: Json }
       admin_delete_activity_sheet: { Args: { _id: string }; Returns: Json }
       admin_delete_booking: { Args: { _id: string }; Returns: Json }

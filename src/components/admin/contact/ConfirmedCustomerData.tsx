@@ -31,8 +31,8 @@ export function ConfirmedCustomerData({ contact, onUse }: Props) {
   const fields = confirmedPersonalFields(p);
   const measures = [p.heightCm && `Estatura: ${p.heightCm} cm`, p.weightKg && `Peso: ${p.weightKg} kg`, p.chestCm && `Pecho: ${p.chestCm} cm`, p.waistCm && `Cintura: ${p.waistCm} cm`, p.hipCm && `Cadera: ${p.hipCm} cm`, p.headCm && `Cabeza: ${p.headCm} cm`, p.footEu && `Pie: ${p.footEu} EU`].filter(Boolean).join(' · ');
   const values = [
-    ['DNI/NIE o pasaporte', p.docId], ['Fecha de nacimiento', p.birthDate.split('-').reverse().join('/')],
-    ['Contacto de emergencia', `${p.emergencyName} · ${p.emergencyPhone}`], ['Salud relevante', p.health],
+    ['DNI/NIE o pasaporte', p.docId], ['Fecha de nacimiento', p.birthDate ? p.birthDate.split('-').reverse().join('/') : null],
+    ['Contacto de emergencia', p.emergencyName || p.emergencyPhone ? `${p.emergencyName ?? ''} · ${p.emergencyPhone ?? ''}` : null], ['Salud relevante', p.health],
     ['Medidas', measures], ['Neopreno', p.wetsuitSize], ['Escarpín', p.bootieSize],
     ['Tutor/a legal', p.participantType === 'minor' ? p.guardianName : null],
     ['Material y necesidades', [...(p.extras ?? []), p.extrasNote].filter(Boolean).join(' · ')],

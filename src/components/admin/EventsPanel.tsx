@@ -2,6 +2,7 @@ import { useAdminCatalog, usePhotoUrls, CATALOG_BUCKET } from "@/lib/adminCatalo
 import { openGroupKeyFor, type CatalogOutingStart } from "@/lib/catalogOuting";
 import { profileForEvent } from "@/lib/eventProfile";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { DossierParticipant } from "@/lib/activityDossier";
 import { CalendarDays, ChevronDown, Copy, List, Loader2, Pencil, Plus, RefreshCw, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -81,7 +82,17 @@ interface Attendee {
   email: string | null;
   phone: string | null;
   paid_amount_cents: number | null;
+  /** Datos que cada participante ha enviado desde el dossier compartido. */
+  registered: DossierParticipant[];
 }
+
+const participantSummary = (p: DossierParticipant) => [
+  p.participantType === "minor" ? `Menor · ${p.minorAge} años · tutor/a ${p.guardianName ?? ""}${p.authorization ? "" : " · falta autorización"}` : p.participantType === "adult" ? "Adulto" : "",
+  p.heightCm && `${p.heightCm} cm`, p.weightKg && `${p.weightKg} kg`, p.chestCm && `pecho ${p.chestCm}`, p.waistCm && `cintura ${p.waistCm}`,
+  p.hipCm && `cadera ${p.hipCm}`, p.headCm && `cabeza ${p.headCm}`, p.footEu && `pie ${p.footEu}`,
+  p.wetsuitSize && `neopreno ${p.wetsuitSize}`, p.bootieSize && `escarpín ${p.bootieSize}`,
+  [...(p.extras ?? []), p.extrasNote].filter(Boolean).length ? `pide: ${[...(p.extras ?? []), p.extrasNote].filter(Boolean).join(", ")}` : "",
+].filter(Boolean).join(" · ");
 
 const ATTENDEE_STATE: Record<string, string> = {
   bloqueada: "Pendiente de pago",
@@ -183,7 +194,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
     const { data, error } = await supabase
       .from("activity_event_bookings")
       .select(
-        "id, participants, state, booking:bookings(name, contact, email, phone, paid_amount_cents)",
+        "id, participants, state, booking:bookings(name, contact, email, phone, paid_amount_cents, activity_dossiers(participants))",
       )
       .eq("event_id", eventId)
       .neq("state", "liberada")
@@ -194,7 +205,8 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
       return;
     }
     const rows: Attendee[] = (data ?? []).map((r) => {
-      const b = (Array.isArray(r.booking) ? r.booking[0] : r.booking) as Partial<Attendee> | null;
+      const b = (Array.isArray(r.booking) ? r.booking[0] : r.booking) as (Partial<Attendee> & { activity_dossiers?: { participants: unknown }[] | null }) | null;
+      const registered = (b?.activity_dossiers ?? []).flatMap((d) => (Array.isArray(d.participants) ? d.participants : [])) as DossierParticipant[];
       return {
         id: r.id,
         participants: r.participants,
@@ -204,6 +216,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
         email: b?.email ?? null,
         phone: b?.phone ?? null,
         paid_amount_cents: b?.paid_amount_cents ?? null,
+        registered,
       };
     });
     setAttendees((prev) => ({ ...prev, [eventId]: rows }));
@@ -573,6 +586,16 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
                         <Badge>Señal {(a.paid_amount_cents / 100).toFixed(2)} €</Badge>
                       ) : (
                         <Badge variant="secondary">Sin pago</Badge>
+                      )}
+                    </div>
+                    <div className="w-full">
+                      <p className="text-xs font-medium text-foreground">Datos del dossier: {a.registered.length} de {a.participants}</p>
+                      {a.registered.length > 0 && (
+                        <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
+                          {a.registered.map((p, i) => (
+                            <li key={i}><span className="font-medium text-foreground">{p.fullName}</span>{participantSummary(p) ? ` · ${participantSummary(p)}` : ""}</li>
+                          ))}
+                        </ul>
                       )}
                     </div>
                   </li>

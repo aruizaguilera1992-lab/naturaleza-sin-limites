@@ -130,13 +130,13 @@ export function DossierPanel({ booking, defaultRules }: Props) {
           <Button type="button" variant="outline" onClick={sendWhatsapp}><MessageCircle className="mr-1 h-4 w-4" />Enviar por WhatsApp</Button>
         </div>
       </fieldset>
-      {row && row.participants.length > 0 && (
+      {row && row.participants.length > 0 && (() => { const legacy = row.participants.some((p) => p.docId); return (
         <div className="mt-5 overflow-x-auto">
-          <p className="mb-2 text-sm font-medium text-foreground">Participantes registrados para el seguro</p>
+          <p className="mb-2 text-sm font-medium text-foreground">Participantes registrados ({row.participants.length})</p>
           <table className="w-full text-left text-xs text-foreground">
-            <thead className="text-muted-foreground"><tr><th className="p-1">Nombre</th><th className="p-1">DNI/NIE</th><th className="p-1">Nacimiento</th><th className="p-1">Teléfono</th><th className="p-1">Emergencia</th><th className="p-1">Salud</th>{(ferrata || equipmentOnly) && <th className="p-1">Ficha de medidas</th>}{canyoning && <><th className="p-1">Medidas</th><th className="p-1">Neopreno</th><th className="p-1">Escarpín</th></>}{measurements && <th className="p-1">Menores</th>}<th className="p-1">Pide</th></tr></thead>
+            <thead className="text-muted-foreground"><tr><th className="p-1">Nombre</th>{legacy && <><th className="p-1">DNI/NIE</th><th className="p-1">Nacimiento</th><th className="p-1">Teléfono</th><th className="p-1">Emergencia</th><th className="p-1">Salud</th></>}{(ferrata || equipmentOnly) && <th className="p-1">Ficha de medidas</th>}{canyoning && <><th className="p-1">Medidas</th><th className="p-1">Neopreno</th><th className="p-1">Escarpín</th></>}{measurements && <th className="p-1">Menores</th>}<th className="p-1">Pide</th></tr></thead>
             <tbody>{row.participants.map((p, i) => (
-              <tr key={i} className="border-t border-border"><td className="p-1">{p.fullName}</td><td className="p-1">{p.docId}</td><td className="p-1">{p.birthDate}</td><td className="p-1">{p.phone}</td><td className="p-1">{p.emergencyName} · {p.emergencyPhone}</td><td className="p-1">{p.health || '—'}</td>
+              <tr key={i} className="border-t border-border"><td className="p-1">{p.fullName}</td>{legacy && <><td className="p-1">{p.docId}</td><td className="p-1">{p.birthDate}</td><td className="p-1">{p.phone}</td><td className="p-1">{p.emergencyName} · {p.emergencyPhone}</td><td className="p-1">{p.health || '—'}</td></>}
                 {(ferrata || equipmentOnly) && <td className="p-1">{[p.participantType === 'adult' ? 'Adulto' : p.participantType === 'minor' ? 'Menor' : '', !equipmentOnly && p.heightCm && `Estatura: ${p.heightCm} cm`, !equipmentOnly && p.weightKg && `Peso: ${p.weightKg} kg`, p.waistCm && `Cintura: ${p.waistCm} cm`, p.headCm && `Cabeza: ${p.headCm} cm`].filter(Boolean).join(' · ') || 'Pendiente'}</td>}
                 {canyoning && <><td className="p-1">{[p.participantType === 'adult' ? 'Adulto' : p.participantType === 'minor' ? 'Menor' : '', p.heightCm && `${p.heightCm} cm`, p.weightKg && `${p.weightKg} kg`, p.chestCm && `pecho ${p.chestCm} cm`, p.waistCm && `cintura ${p.waistCm} cm`, p.hipCm && `cadera ${p.hipCm} cm`, p.headCm && `cabeza ${p.headCm} cm`, p.footEu && `pie ${p.footEu} EU`].filter(Boolean).join(' · ')}</td><td className="p-1">{p.wetsuitSize || 'Asignar'}</td><td className="p-1">{p.bootieSize || 'Asignar'}</td></>}
                 {measurements && <td className="p-1">{p.participantType === 'minor' ? <><p>{p.minorAge} años · {p.guardianName}</p>{p.authorization ? <Button type="button" size="sm" variant="outline" onClick={() => { void downloadAuthorization(p); }}>Ver autorización</Button> : 'Autorización pendiente'}</> : '—'}</td>}
@@ -144,7 +144,7 @@ export function DossierPanel({ booking, defaultRules }: Props) {
             ))}</tbody>
           </table>
         </div>
-      )}
+      ); })()}
     </section>
   );
 }

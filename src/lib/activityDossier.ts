@@ -4,8 +4,9 @@ export interface ScheduleItem { time: string; label: string }
 export type DossierDiscipline = 'barranquismo' | 'ferratas' | 'espeleologia' | 'escalada' | 'general';
 export interface DossierContent { schedule: ScheduleItem[]; needs: string[]; rules: string[]; canyoning: boolean; ferrata?: boolean; discipline?: DossierDiscipline; notes?: string; extras?: string[]; whatsappGroup?: string }
 export interface DossierParticipant {
-  fullName: string; docId: string; birthDate: string; phone: string;
-  emergencyName: string; emergencyPhone: string; health?: string;
+  fullName: string;
+  /** Legacy insurance fields: only present in records sent before the form dropped them. */
+  docId?: string; birthDate?: string; phone?: string; emergencyName?: string; emergencyPhone?: string; health?: string;
   sizeGroup?: 'nino' | 'hombre' | 'mujer' | ''; heightCm?: number | null; weightKg?: number | null; chestCm?: number | null; waistCm?: number | null; hipCm?: number | null; footEu?: number | null;
   wetsuitSize?: string | null; bootieSize?: string | null;
   extras?: string[]; extrasNote?: string;
@@ -157,7 +158,7 @@ export function canyoningParticipantErrors(p: DossierParticipant): string[] {
 }
 
 export function whatsappDossierText(name: string | null, activity: string, link: string) {
-  return `Hola${name ? ` ${name}` : ''}, aquí tienes los pasos a seguir para ${activity}: qué necesitas, normas, el grupo de WhatsApp y la ficha de participación. Complétalo aquí: ${link}`;
+  return `Hola${name ? ` ${name}` : ''}, aquí tienes los pasos a seguir para ${activity}: qué necesitas, normas, el grupo de WhatsApp y la ficha de participación. Cada participante rellena sus propios datos con este enlace; compártelo en el grupo: ${link}`;
 }
 
 /** Optional rental/extra items the customer can request in the dossier. */

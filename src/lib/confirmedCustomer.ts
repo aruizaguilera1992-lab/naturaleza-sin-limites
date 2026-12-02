@@ -24,6 +24,6 @@ export function confirmedCustomer(contact: PersonalContact, bookings: ConfirmedB
 }
 
 export function confirmedPersonalFields(p: DossierParticipant): { nombre: string; phone: string } | null {
-  const nombre = p.fullName.trim(), phone = p.phone.trim();
+  const nombre = p.fullName.trim(), phone = (p.phone ?? '').trim();
   return nombre.length >= 3 && normalizePhone(phone) ? { nombre, phone } : null;
 }

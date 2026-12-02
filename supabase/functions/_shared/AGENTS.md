@@ -1,0 +1,1 @@
+- Dossier links are shared in the group: each person adds only their own entry via add_dossier_participant; get_activity_dossier returns only a count and submit_activity_dossier is not callable by clients. Why: anyone in the group has the link, so no one may read or overwrite others' data.

@@ -330,6 +330,13 @@
       "when": 1796207285808,
       "tag": "0046_dossier_submit_without_insurance",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796207697931,
+      "tag": "0047_dossier_individual_participants",
+      "breakpoints": true
     }
   ]
 }
