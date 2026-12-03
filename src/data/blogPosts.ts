@@ -57,7 +57,7 @@ export const categoryColors: Record<BlogCategory, string> = {
   "consejos-principiantes": "bg-amber-500 text-white",
 };
 
-const defaultAuthor: BlogAuthor = {
+export const defaultAuthor: BlogAuthor = {
   name: "Antonio Ruiz Aguilera",
   avatar: "/images/avatar-antonio.webp",
   bio: "Fundador de Naturaleza Sin Límites y Técnico Deportivo TD2 en Espeleología. Comparte experiencias de aventura y formación con un enfoque cercano y responsable.",

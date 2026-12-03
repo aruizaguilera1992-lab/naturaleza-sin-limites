@@ -1,8 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { blogPosts } from '@/data/blogPosts';
-import { emptyPiece, validatePiece, mergeBlogPosts, safeInlineMarkdown, parseSafeImageMarkdown } from './editorial';
+import { emptyPiece, validatePiece, mergeBlogPosts, safeInlineMarkdown, parseSafeImageMarkdown, pieceToPost } from './editorial';
 
 describe('Editorial publication rules', () => {
+  it('uses Antonio’s existing portrait for his editorial articles', () => {
+    const post = pieceToPost({ ...emptyPiece(), author_name: 'Antonio Ruiz Aguilera' });
+    expect(post.author.avatar).toBe('/images/avatar-antonio.webp');
+  });
+  it('does not assign Antonio’s portrait to another author', () => {
+    const post = pieceToPost({ ...emptyPiece(), author_name: 'Otra persona' });
+    expect(post.author.avatar).toBe('');
+  });
   it('rejects a reserved existing article address', () => {
     expect(validatePiece({ ...emptyPiece(), slug: blogPosts[0].slug })).toBe('Esta dirección pertenece a un artículo existente.');
   });

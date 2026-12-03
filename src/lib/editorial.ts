@@ -1,4 +1,4 @@
-import { blogPosts, categoryLabels, type BlogCategory, type BlogPost } from '@/data/blogPosts';
+import { blogPosts, categoryLabels, defaultAuthor, type BlogCategory, type BlogPost } from '@/data/blogPosts';
 
 export type PublicationStatus = 'borrador' | 'publicado' | 'retirado';
 export interface EditorialPiece {
@@ -41,7 +41,11 @@ export function pieceToPost(piece: EditorialPiece): BlogPost {
     id: `editorial-${piece.id ?? 'preview'}`, title: piece.title, slug: piece.slug,
     excerpt: piece.excerpt, content: piece.content, featuredImage: piece.featured_image,
     category: piece.category, tags: piece.tags,
-    author: { name: piece.author_name, bio: piece.author_bio, avatar: '', socialLinks: {} },
+    author: {
+      name: piece.author_name, bio: piece.author_bio,
+      avatar: piece.author_name.trim() === defaultAuthor.name ? defaultAuthor.avatar : '',
+      socialLinks: {},
+    },
     publishedAt: piece.published_at ?? new Date().toISOString(),
     readTime: Math.max(1, Math.ceil(piece.content.trim().split(/\s+/).length / 200)),
     seo: { metaTitle: piece.meta_title, metaDescription: piece.meta_description, ogImage: piece.featured_image },
