@@ -98,7 +98,7 @@ export function BlogPresentation({ post, onTextMode, preview = false }: Props) {
     }
     if (i === total - 1) {
       return (
-        <div className="flex h-full flex-col items-center justify-center gap-6 overflow-y-auto p-6 text-center sm:p-12">
+        <div className="slide-scroll flex h-full flex-col items-center justify-center gap-6 overflow-y-auto p-6 text-center sm:p-12">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">Fin del artículo</p>
           <h2 className="max-w-3xl font-heading text-3xl font-extrabold text-foreground sm:text-5xl">¿Te animas a vivirlo?</h2>
           <div className="flex items-center gap-3">
@@ -131,7 +131,7 @@ export function BlogPresentation({ post, onTextMode, preview = false }: Props) {
             {s.image.alt && <figcaption className="absolute bottom-0 left-0 right-0 bg-background/70 px-4 py-2 text-xs italic text-muted-foreground">{s.image.alt}</figcaption>}
           </figure>
         )}
-        <div className="min-h-0 overflow-y-auto p-6 sm:p-10 md:p-14">
+        <div className="slide-scroll min-h-0 overflow-y-auto p-6 sm:p-10 md:p-14">
           <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-primary">{String(i).padStart(2, '0')}</p>
           <h2 className="mb-6 font-heading text-2xl font-extrabold leading-tight text-foreground sm:text-4xl">{s.title ?? 'Introducción'}</h2>
           <div className={cn('max-w-3xl', !s.image && 'max-w-4xl')} style={{ fontSize: '17px', lineHeight: '1.7' }}>

@@ -333,3 +333,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .nsl-visual-drift { animation: nsl-ambient 36s ease-in-out infinite alternate; }
 }
+
+/* Barra de desplazamiento fina naranja para diapositivas del blog */
+.slide-scroll { scrollbar-width: thin; scrollbar-color: #FF6B35 transparent; }
+.slide-scroll::-webkit-scrollbar { width: 6px; }
+.slide-scroll::-webkit-scrollbar-track { background: transparent; }
+.slide-scroll::-webkit-scrollbar-thumb { background: #FF6B35; border-radius: 9999px; }
