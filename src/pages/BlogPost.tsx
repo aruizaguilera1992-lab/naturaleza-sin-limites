@@ -1,5 +1,7 @@
 import { absoluteUrl } from '@/lib/site';
+import { useState } from 'react';
 import { useParams, Navigate } from 'react-router-dom';
+import { BlogPresentation } from '@/components/blog/BlogPresentation';
 import { Helmet } from 'react-helmet-async';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
@@ -21,6 +23,7 @@ export default function BlogPost() {
   const { slug } = useParams<{ slug: string }>();
   const { posts, isPending, isError, refetch } = useBlogPosts();
   const post = posts.find(post => post.slug === slug);
+  const [textMode, setTextMode] = useState(false);
 
   if (!post) {
     if (isPending) return <main className="min-h-screen bg-background p-8 text-foreground">Cargando artículo…</main>;
@@ -91,9 +94,21 @@ export default function BlogPost() {
 
         <main className="pt-44 sm:pt-48 md:pt-32 lg:pt-40 pb-16 lg:pb-0">
           <BlogBreadcrumbs post={post} />
-          <BlogArticleHero post={post} />
-          <BlogShareBar post={post} />
-          <BlogArticleContent post={post} />
+          {textMode ? (
+            <>
+              <BlogArticleHero post={post} />
+              <div className="container mx-auto flex max-w-4xl justify-end px-4 pt-4">
+                <Button variant="outline" size="sm" onClick={() => setTextMode(false)}>Ver como presentación</Button>
+              </div>
+              <BlogShareBar post={post} />
+              <BlogArticleContent post={post} />
+            </>
+          ) : (
+            <>
+              <BlogPresentation post={post} onTextMode={() => setTextMode(true)} />
+              <BlogShareBar post={post} />
+            </>
+          )}
           {relatedVideo && (
             <section className="container mx-auto max-w-4xl px-4 pb-12" aria-labelledby="video-relacionado">
               <h2 id="video-relacionado" className="mb-5 font-heading text-2xl font-bold text-foreground">Vídeo relacionado</h2>

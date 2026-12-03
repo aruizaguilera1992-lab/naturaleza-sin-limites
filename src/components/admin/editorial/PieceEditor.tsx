@@ -6,7 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { BlogArticleContent } from '@/components/blog/BlogArticleContent';
+import { BlogPresentation } from '@/components/blog/BlogPresentation';
 import { categoryLabels, type BlogCategory } from '@/data/blogPosts';
 import { pieceToPost, validatePiece, type EditorialPiece, type PublicationStatus } from '@/lib/editorial';
 import { supabase } from '@/integrations/supabase/client';
@@ -73,9 +73,7 @@ export function PieceEditor({ initial, onSaved, onClose }: Props) {
           <div className="space-y-2"><Label htmlFor="piece-bio">Biografía del autor</Label><Textarea id="piece-bio" value={piece.author_bio} onChange={e => update('author_bio', e.target.value)} /></div>
         </TabsContent>
         <TabsContent value="preview" forceMount className="pt-6 data-[state=inactive]:hidden">
-          <h2 className="break-words font-heading text-3xl font-bold">{piece.title}</h2><p className="mt-3 text-muted-foreground">{piece.excerpt}</p>
-          {piece.featured_image && <img src={piece.featured_image} alt={piece.title} className="mt-6 aspect-video w-full rounded-lg object-cover" />}
-          <BlogArticleContent post={pieceToPost(piece)} preview />
+          <BlogPresentation post={pieceToPost(piece)} preview />
         </TabsContent>
         <TabsContent value="seo" forceMount className="space-y-5 pt-4 data-[state=inactive]:hidden">
           {field('meta_title', 'Título SEO')}<p className="text-sm text-muted-foreground">{piece.meta_title.length} / 60 caracteres</p>

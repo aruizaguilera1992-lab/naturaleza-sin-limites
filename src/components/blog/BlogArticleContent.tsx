@@ -5,9 +5,11 @@ import { safeInlineMarkdown, parseSafeImageMarkdown } from '@/lib/editorial';
 interface BlogArticleContentProps {
   post: BlogPost;
   preview?: boolean;
+  /** Render only this markdown fragment, without wrapper or tags (used by presentation slides). */
+  fragment?: string;
 }
 
-export function BlogArticleContent({ post, preview = false }: BlogArticleContentProps) {
+export function BlogArticleContent({ post, preview = false, fragment }: BlogArticleContentProps) {
   // Simple markdown-like parsing for content
   const renderContent = (content: string) => {
     const lines = content.trim().split('\n');
@@ -191,6 +193,8 @@ export function BlogArticleContent({ post, preview = false }: BlogArticleContent
 
     return elements;
   };
+
+  if (fragment !== undefined) return <>{renderContent(fragment)}</>;
 
   return (
     <motion.article

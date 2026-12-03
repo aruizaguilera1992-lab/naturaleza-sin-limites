@@ -1,0 +1,1 @@
+- Articles render as slides (BlogPresentation, split per `## ` by splitBlogSlides); all slides stay in the DOM, text mode reuses BlogArticleContent. Why: keeps SEO text and the escaped renderer.
