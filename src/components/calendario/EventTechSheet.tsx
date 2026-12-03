@@ -541,20 +541,23 @@ export function EventTechSheet({
     ),
 
     salidaSplit: (
-      <div className="grid min-w-0 gap-2 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-        <div className="grid min-w-0 grid-cols-2 content-start gap-2">
+      <div className={cn("grid min-w-0 gap-3", sheet.itinerary.length > 0 && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]")}>
+        <div className={cn(
+          "grid min-w-0 grid-cols-1 content-start gap-2 min-[360px]:grid-cols-2 [&>div]:rounded-lg [&>div]:px-3 [&>div]:py-3 [&>div>span]:max-w-full [&>div>span]:break-words [&>div>span]:tracking-normal [&>div>span:nth-of-type(1)]:text-[10px] [&>div>span:nth-of-type(2)]:text-sm sm:[&>div>span:nth-of-type(2)]:text-base",
+          sheet.itinerary.length === 0 && "lg:grid-cols-4",
+        )}>
           <Stat icon={Clock} label="Duración total" value={sheet.duration || "—"} />
           <Stat icon={CalendarRange} label="Temporada" value={sheet.season || "—"} />
           <Stat
             icon={Users}
             label="Grupo"
-            value={<span className="text-[13px]">{sheet.group || "—"}</span>}
+            value={sheet.group || "—"}
             hint={guideHint(sheet.group, sheet.guideRatio)}
           />
           <Stat
             icon={Compass}
             label="APROXIMACIÓN EN COCHE"
-            value={<span className="text-[13px]">{sheet.approachReturn || "—"}</span>}
+            value={sheet.approachReturn || "—"}
           />
         </div>
         <Checklist icon={Compass} title="Pasos del recorrido" items={sheet.itinerary} numbered />
