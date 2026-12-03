@@ -1,5 +1,7 @@
 import { motion } from 'framer-motion';
 import { BlogPost } from '@/data/blogPosts';
+import { videoForThumbnail } from '@/data/youtubeVideos';
+import { YoutubeLitePlayer } from '@/components/YoutubeLitePlayer';
 import { safeInlineMarkdown, parseSafeImageMarkdown } from '@/lib/editorial';
 
 interface BlogArticleContentProps {
@@ -98,6 +100,16 @@ export function BlogArticleContent({ post, preview = false, fragment }: BlogArti
       const image = parseSafeImageMarkdown(trimmedLine);
       if (image) {
         flushList();
+        const video = videoForThumbnail(image.src);
+        if (video) {
+          elements.push(
+            <figure key={index} className="my-8">
+              <YoutubeLitePlayer video={video} />
+              {image.alt && <figcaption className="mt-2 text-center text-sm text-muted-foreground italic">{image.alt}</figcaption>}
+            </figure>
+          );
+          return;
+        }
         elements.push(
           <figure key={index} className="my-8">
             <img

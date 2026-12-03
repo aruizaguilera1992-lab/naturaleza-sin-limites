@@ -10,6 +10,8 @@ import { BlogPost, categoryLabels, categoryColors } from '@/data/blogPosts';
 import { BlogArticleContent } from '@/components/blog/BlogArticleContent';
 import { splitBlogSlides } from '@/lib/blogSlides';
 import { cn } from '@/lib/utils';
+import { videoForThumbnail } from '@/data/youtubeVideos';
+import { YoutubeLitePlayer } from '@/components/YoutubeLitePlayer';
 
 interface Props {
   post: BlogPost;
@@ -118,7 +120,12 @@ export function BlogPresentation({ post, onTextMode, preview = false }: Props) {
     const s = sections[i - 1];
     return (
       <div className={cn('grid h-full', s.image ? 'grid-rows-[38%_1fr] md:grid-cols-2 md:grid-rows-1' : 'grid-cols-1')}>
-        {s.image && (
+        {s.image && videoForThumbnail(s.image.src) ? (
+          <figure className="flex min-h-0 flex-col justify-center gap-2 bg-background/60 p-4 sm:p-6">
+            <YoutubeLitePlayer video={videoForThumbnail(s.image.src)!} />
+            {s.image.alt && <figcaption className="text-center text-xs italic text-muted-foreground">{s.image.alt}</figcaption>}
+          </figure>
+        ) : s.image && (
           <figure className="relative min-h-0 overflow-hidden">
             <img src={s.image.src} alt={s.image.alt} loading="lazy" className="h-full w-full object-cover" />
             {s.image.alt && <figcaption className="absolute bottom-0 left-0 right-0 bg-background/70 px-4 py-2 text-xs italic text-muted-foreground">{s.image.alt}</figcaption>}

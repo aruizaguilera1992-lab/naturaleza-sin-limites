@@ -44,3 +44,9 @@ export const officialYoutubeVideos: YoutubeVideo[] = [
 export const blogYoutubeVideos = officialYoutubeVideos.slice(0, 9);
 export const getRelatedYoutubeVideo = (postSlug: string) =>
   officialYoutubeVideos.find((item) => item.relatedPostSlugs?.includes(postSlug));
+
+/** Returns the official video whose local thumbnail (/images/youtube/<id>.jpg) an article image points to. */
+export function videoForThumbnail(src: string): YoutubeVideo | undefined {
+  const id = src.match(/^\/images\/youtube\/([\w-]{11})\.jpg$/)?.[1];
+  return id ? officialYoutubeVideos.find((v) => v.youtubeId === id) : undefined;
+}
