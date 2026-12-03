@@ -686,8 +686,8 @@ export function EventTechSheet({
                     <div className="space-y-3">{s.blocks.map((b) => <div key={b}>{BLOCKS[b]}</div>)}</div>
                   </ActivitySection>
                 ))}
-                {event.rules?.trim() && <ActivitySection title="Normas de participación" icon={ShieldCheck}><OutingRules rules={event.rules} /></ActivitySection>}
-                {event.steps?.trim() && <ActivitySection title="Pasos a seguir" icon={ListOrdered}><OutingSteps steps={event.steps} /></ActivitySection>}
+                {event.rules?.trim() && <ActivitySection title="Normas de participación" icon={ShieldCheck}><OutingRules rules={event.rules} heading={false} /></ActivitySection>}
+                {event.steps?.trim() && <ActivitySection title="Pasos a seguir" icon={ListOrdered}><OutingSteps steps={event.steps} heading={false} /></ActivitySection>}
               </div>
               {sheet.faqs.length > 0 && <SheetFaqs items={sheet.faqs} className="mt-3" />}
             </div>

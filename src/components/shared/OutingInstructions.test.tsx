@@ -37,3 +37,12 @@ it('omite el apartado que la salida no tiene', () => {
   expect(screen.getByRole('button', { name: /Normas de participación/ })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Pasos a seguir/ })).toBeNull();
 });
+
+it('no repite el título dentro del apartado desplegado', () => {
+  render(<OutingInstructionSections rules={rules} steps={steps} />);
+  fireEvent.click(screen.getByRole('button', { name: /Normas de participación/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Pasos a seguir/ }));
+  // Solo el título del desplegable; el listado interior no vuelve a titularse.
+  expect(screen.queryByText('Normas')).toBeNull();
+  expect(screen.getAllByRole('heading', { name: 'Pasos a seguir' })).toHaveLength(1);
+});

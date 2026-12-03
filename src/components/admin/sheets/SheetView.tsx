@@ -166,8 +166,8 @@ export function SheetView({ c, reference, accept, ownPhotoUrls }: { c: SheetCont
         <List title="Incluye" icon={Check} items={c.includes} />
         <List title="Qué llevar" icon={Backpack} items={c.bring} />
         <List title="Requisitos" icon={Check} items={c.requirements} />
-        {c.rules?.trim() && <ActivitySection title="Normas de participación" icon={ShieldCheck}><OutingRules rules={c.rules} /></ActivitySection>}
-        {c.steps?.trim() && <ActivitySection title="Pasos a seguir" icon={ListOrdered}><OutingSteps steps={c.steps} /></ActivitySection>}
+        {c.rules?.trim() && <ActivitySection title="Normas de participación" icon={ShieldCheck}><OutingRules rules={c.rules} heading={false} /></ActivitySection>}
+        {c.steps?.trim() && <ActivitySection title="Pasos a seguir" icon={ListOrdered}><OutingSteps steps={c.steps} heading={false} /></ActivitySection>}
         {c.notes && <ActivitySection title="Notas para ti" icon={StickyNote}><p className="whitespace-pre-line break-words">{c.notes}</p></ActivitySection>}
       </div>
       <SheetFaqs items={sheetFaqs(c)} />

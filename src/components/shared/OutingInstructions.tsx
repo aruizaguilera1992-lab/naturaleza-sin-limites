@@ -1,32 +1,39 @@
 import { ShieldCheck, ListOrdered } from 'lucide-react';
 import { ActivitySection } from '@/components/shared/ActivitySection';
 import { instructionLines } from '@/lib/outingInstructions';
+import { cn } from '@/lib/utils';
 
 const HEADING = 'flex items-center gap-2 font-heading font-bold text-foreground';
 
 /**
  * Normas de participación. `className` permite colocarla como tarjeta dentro
  * de la rejilla de la ficha; sin ella conserva el formato de bloque simple.
+ * `heading={false}` se usa dentro de un desplegable que ya lleva el título,
+ * para que no se repita.
  */
-export function OutingRules({ rules, className }: { rules?: string | null; className?: string }) {
+export function OutingRules({ rules, className, heading = true }: { rules?: string | null; className?: string; heading?: boolean }) {
   const norms = instructionLines(rules);
   if (!norms.length) return null;
   return (
     <section className={className ?? 'min-w-0'}>
-      <h2 className={HEADING}><ShieldCheck className="h-4 w-4 text-primary" />Normas</h2>
-      <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">{norms.map((text, i) => <li key={i} className="break-words">{text}</li>)}</ul>
+      {heading && <h2 className={HEADING}><ShieldCheck className="h-4 w-4 text-primary" />Normas</h2>}
+      <ul className={cn('list-disc space-y-2 pl-5 text-sm text-muted-foreground', heading && 'mt-3')}>{norms.map((text, i) => <li key={i} className="break-words">{text}</li>)}</ul>
     </section>
   );
 }
 
-/** Pasos a seguir, en el orden indicado. `className` permite darle el ancho completo de la ficha. */
-export function OutingSteps({ steps, className }: { steps?: string | null; className?: string }) {
+/**
+ * Pasos a seguir, en el orden indicado. `className` permite darle el ancho
+ * completo de la ficha. `heading={false}` evita repetir el título del
+ * desplegable que la contiene.
+ */
+export function OutingSteps({ steps, className, heading = true }: { steps?: string | null; className?: string; heading?: boolean }) {
   const sequence = instructionLines(steps);
   if (!sequence.length) return null;
   return (
     <section className={className ?? 'min-w-0'}>
-      <h2 className={HEADING}><ListOrdered className="h-4 w-4 text-primary" />Pasos a seguir</h2>
-      <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">{sequence.map((text, i) => <li key={i} className="break-words">{text}</li>)}</ol>
+      {heading && <h2 className={HEADING}><ListOrdered className="h-4 w-4 text-primary" />Pasos a seguir</h2>}
+      <ol className={cn('list-decimal space-y-2 pl-5 text-sm text-muted-foreground', heading && 'mt-3')}>{sequence.map((text, i) => <li key={i} className="break-words">{text}</li>)}</ol>
     </section>
   );
 }
@@ -55,12 +62,12 @@ export function OutingInstructionSections({ rules, steps }: { rules?: string | n
     <div className="min-w-0 overflow-hidden rounded-md border border-border">
       {hasRules && (
         <ActivitySection title="Normas de participación" icon={ShieldCheck}>
-          <OutingRules rules={rules} />
+          <OutingRules rules={rules} heading={false} />
         </ActivitySection>
       )}
       {hasSteps && (
         <ActivitySection title="Pasos a seguir" icon={ListOrdered}>
-          <OutingSteps steps={steps} />
+          <OutingSteps steps={steps} heading={false} />
         </ActivitySection>
       )}
     </div>
