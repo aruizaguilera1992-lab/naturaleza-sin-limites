@@ -1,1 +1,2 @@
 - Articles render as slides (BlogPresentation, split per `## ` by splitBlogSlides); all slides stay in the DOM, text mode reuses BlogArticleContent. Why: keeps SEO text and the escaped renderer.
+- Slide visibility must reach every YouTube player, including markdown fragments; inactive players remove their iframe and reset playback. Why: hidden slides must not keep audio playing or auto-resume when revisited.

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCookieConsent } from "@/context/CookieConsentContext";
@@ -7,13 +7,18 @@ import type { YoutubeVideo } from "@/data/youtubeVideos";
 interface Props {
   video: YoutubeVideo;
   compact?: boolean;
+  active?: boolean;
 }
 
-export function YoutubeLitePlayer({ video, compact = false }: Props) {
+export function YoutubeLitePlayer({ video, compact = false, active = true }: Props) {
   const [playing, setPlaying] = useState(false);
   const { consent, openPreferences } = useCookieConsent();
 
-  if (playing && consent.marketing) {
+  useEffect(() => {
+    if (!active) setPlaying(false);
+  }, [active]);
+
+  if (active && playing && consent.marketing) {
     return (
       <div className="aspect-video overflow-hidden rounded-md bg-muted">
         <iframe
@@ -45,6 +50,7 @@ export function YoutubeLitePlayer({ video, compact = false }: Props) {
           size="icon"
           variant="hero"
           className="absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full"
+          disabled={!active}
           onClick={() => (consent.marketing ? setPlaying(true) : openPreferences())}
           aria-label={consent.marketing ? `Reproducir ${video.title}` : "Configurar cookies para reproducir el vídeo"}
         >

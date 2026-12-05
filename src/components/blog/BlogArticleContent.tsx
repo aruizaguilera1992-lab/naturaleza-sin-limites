@@ -9,9 +9,10 @@ interface BlogArticleContentProps {
   preview?: boolean;
   /** Render only this markdown fragment, without wrapper or tags (used by presentation slides). */
   fragment?: string;
+  active?: boolean;
 }
 
-export function BlogArticleContent({ post, preview = false, fragment }: BlogArticleContentProps) {
+export function BlogArticleContent({ post, preview = false, fragment, active = true }: BlogArticleContentProps) {
   // Simple markdown-like parsing for content
   const renderContent = (content: string) => {
     const lines = content.trim().split('\n');
@@ -104,7 +105,7 @@ export function BlogArticleContent({ post, preview = false, fragment }: BlogArti
         if (video) {
           elements.push(
             <figure key={index} className="my-8">
-              <YoutubeLitePlayer video={video} />
+              <YoutubeLitePlayer video={video} active={active} />
               {image.alt && <figcaption className="mt-2 text-center text-sm text-muted-foreground italic">{image.alt}</figcaption>}
             </figure>
           );

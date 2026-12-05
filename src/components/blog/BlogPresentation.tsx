@@ -118,11 +118,12 @@ export function BlogPresentation({ post, onTextMode, preview = false }: Props) {
       );
     }
     const s = sections[i - 1];
+    const video = s.image ? videoForThumbnail(s.image.src) : undefined;
     return (
       <div className={cn('grid h-full', s.image ? 'grid-rows-[38%_1fr] md:grid-cols-2 md:grid-rows-1' : 'grid-cols-1')}>
-        {s.image && videoForThumbnail(s.image.src) ? (
+        {s.image && video ? (
           <figure className="flex min-h-0 flex-col justify-center gap-2 bg-background/60 p-4 sm:p-6">
-            <YoutubeLitePlayer video={videoForThumbnail(s.image.src)!} />
+            <YoutubeLitePlayer video={video} active={i === index} />
             {s.image.alt && <figcaption className="text-center text-xs italic text-muted-foreground">{s.image.alt}</figcaption>}
           </figure>
         ) : s.image && (
@@ -135,7 +136,7 @@ export function BlogPresentation({ post, onTextMode, preview = false }: Props) {
           <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-primary">{String(i).padStart(2, '0')}</p>
           <h2 className="mb-6 font-heading text-2xl font-extrabold leading-tight text-foreground sm:text-4xl">{s.title ?? 'Introducción'}</h2>
           <div className={cn('max-w-3xl', !s.image && 'max-w-4xl')} style={{ fontSize: '17px', lineHeight: '1.7' }}>
-            <BlogArticleContent post={post} fragment={s.body} />
+            <BlogArticleContent post={post} fragment={s.body} active={i === index} />
           </div>
         </div>
       </div>
