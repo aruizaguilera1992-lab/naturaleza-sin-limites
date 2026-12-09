@@ -18,7 +18,7 @@ interface SeoProps {
  * Metadatos por página. Centraliza título, descripción, canónica y Open Graph
  * para que cada ruta tenga los suyos y no herede los genéricos de index.html.
  */
-export function Seo({ title, description, path, noindex = false, type = 'website' }: SeoProps) {
+export function Seo({ title, description, path, noindex = false, type = 'website', image = DEFAULT_OG_IMAGE }: SeoProps) {
   const url = absoluteUrl(path);
   const imageUrl = absoluteUrl(image);
 
