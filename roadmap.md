@@ -1,5 +1,9 @@
 # Roadmap
 
+## Dossiers de grupos abiertos con reserva verificada (09/12/2026)
+- [x] Abrir el dossier de medidas por actividad desde cada reserva con plazas confirmadas, reutilizando el formulario de salidas privadas.
+- [x] Verificar guardado, acceso del participante sin sesión en móvil y lectura de medidas en inscritos con reserva ficticia; 39 pruebas de cuatro disciplinas y elegibilidad. Sin correos, cobros ni cambios a reservas reales; datos de prueba retirados.
+
 ## Dossier: formulario exclusivo por actividad (30/11/2026)
 - [x] Detectar disciplina desde la ficha confirmada y mostrar solo su formulario/material, sin mezclas entre ferratas y barranquismo; guardar conserva los datos originales de participantes.
 - [x] Espeleología y Escalada: pedir cabeza y cintura para casco/arnés y autorización de menores, además de los datos del seguro (confirmado por usuario).

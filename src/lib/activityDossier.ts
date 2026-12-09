@@ -15,6 +15,12 @@ export interface DossierParticipant {
   participantType?: 'adult' | 'minor' | ''; minorAge?: number | null; headCm?: number | null; guardianName?: string;
   authorization?: { path: string; name: string };
 }
+
+/** The booking relation may return one dossier object or a list, depending on its cardinality. */
+export function participantsFromDossiers(value: unknown): DossierParticipant[] {
+  const dossiers = Array.isArray(value) ? value : value ? [value] : [];
+  return dossiers.flatMap((d) => d && typeof d === 'object' && 'participants' in d && Array.isArray(d.participants) ? d.participants : []) as DossierParticipant[];
+}
 export type SizeRow = { group: 'nino' | 'hombre' | 'mujer'; size: string; heightMin: number; heightMax: number; weightMin: number; weightMax: number };
 export type BootieRow = { size: string; footMin: number; footMax: number };
 

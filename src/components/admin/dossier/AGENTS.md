@@ -1,0 +1,2 @@
+# Dossier preparation
+- Open-group attendees and booking details reuse DossierPanel, verifying activity_event_bookings.state before enabling preparation; every dossier remains linked to its original booking. Why: confirmed seats, not a generic payment status, authorize the group form and preserve participant attribution.

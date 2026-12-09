@@ -2,7 +2,8 @@ import { useAdminCatalog, usePhotoUrls, CATALOG_BUCKET } from "@/lib/adminCatalo
 import { openGroupKeyFor, type CatalogOutingStart } from "@/lib/catalogOuting";
 import { profileForEvent } from "@/lib/eventProfile";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { DossierParticipant } from "@/lib/activityDossier";
+import { participantsFromDossiers, type DossierParticipant } from "@/lib/activityDossier";
+import { DossierPanel } from '@/components/admin/dossier/DossierPanel';
 import { CalendarDays, ChevronDown, Copy, List, Loader2, Pencil, Plus, RefreshCw, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -75,6 +76,9 @@ const STATUSES = Object.keys(STATUS_LABELS);
 
 interface Attendee {
   id: string;
+  booking_id: string;
+  activity: string;
+  status: string;
   participants: number;
   state: string;
   name: string | null;
@@ -158,6 +162,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
   const [advanced, setAdvanced] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [attendees, setAttendees] = useState<Record<string, Attendee[]>>({});
+  const [dossierBookingId, setDossierBookingId] = useState<string | null>(null);
   const [fromCatalog, setFromCatalog] = useState<{ name: string; matched: boolean } | null>(null);
   // Ficha de la actividad con los mismos campos que Catálogo y Grupo privado.
   const [fields, setFields] = useState<ActivityFields | null>(null);
@@ -194,7 +199,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
     const { data, error } = await supabase
       .from("activity_event_bookings")
       .select(
-        "id, participants, state, booking:bookings(name, contact, email, phone, paid_amount_cents, activity_dossiers(participants))",
+        "id, booking_id, participants, state, booking:bookings(activity, status, name, contact, email, phone, paid_amount_cents, activity_dossiers(participants))",
       )
       .eq("event_id", eventId)
       .neq("state", "liberada")
@@ -205,10 +210,13 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
       return;
     }
     const rows: Attendee[] = (data ?? []).map((r) => {
-      const b = (Array.isArray(r.booking) ? r.booking[0] : r.booking) as (Partial<Attendee> & { activity_dossiers?: { participants: unknown }[] | null }) | null;
-      const registered = (b?.activity_dossiers ?? []).flatMap((d) => (Array.isArray(d.participants) ? d.participants : [])) as DossierParticipant[];
+      const b = (Array.isArray(r.booking) ? r.booking[0] : r.booking) as (Partial<Attendee> & { activity_dossiers?: { participants: unknown } | { participants: unknown }[] | null }) | null;
+      const registered = participantsFromDossiers(b?.activity_dossiers);
       return {
         id: r.id,
+        booking_id: r.booking_id,
+        activity: b?.activity ?? '',
+        status: b?.status ?? 'pendiente',
         participants: r.participants,
         state: r.state,
         name: b?.name ?? null,
@@ -577,7 +585,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
                           .join(" · ")}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-muted-foreground">
                         {a.participants} {a.participants === 1 ? "plaza" : "plazas"}
                       </span>
@@ -586,6 +594,11 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
                         <Badge>Señal {(a.paid_amount_cents / 100).toFixed(2)} €</Badge>
                       ) : (
                         <Badge variant="secondary">Sin pago</Badge>
+                      )}
+                      {a.state === 'confirmada' && (
+                        <Button size="sm" variant="outline" aria-expanded={dossierBookingId === a.booking_id} onClick={() => setDossierBookingId((current) => current === a.booking_id ? null : a.booking_id)}>
+                          <List className="mr-1 h-4 w-4" />Formulario de medidas
+                        </Button>
                       )}
                     </div>
                     <div className="w-full">
@@ -598,6 +611,11 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
                         </ul>
                       )}
                     </div>
+                    {a.state === 'confirmada' && dossierBookingId === a.booking_id && (
+                      <div className="w-full min-w-0">
+                        <DossierPanel key={a.booking_id} booking={{ id: a.booking_id, activity: a.activity || event.title, name: a.name, email: a.email, phone: a.phone, contact: a.contact ?? '', status: a.status, paid_amount_cents: a.paid_amount_cents, event_id: event.id }} defaultRules={event.rules} verifiedSeatState={a.state} />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

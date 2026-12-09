@@ -5,12 +5,13 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { canPrepareDossier } from '@/lib/dossierEligibility';
 import { defaultDossier, dossierDiscipline, dossierExtras, normalizeDossierForm, lines, safeWhatsappGroup, syncDossier, EXTRA_OPTIONS, type DossierSource, type DossierProfile, whatsappDossierText, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
 
-interface Props { booking: { id: string; activity: string; name?: string | null; email?: string | null; phone?: string | null; contact: string; status: string; paid_amount_cents?: number | null; event_id?: string | null }; defaultRules?: string | null }
+interface Props { booking: { id: string; activity: string; name?: string | null; email?: string | null; phone?: string | null; contact: string; status: string; paid_amount_cents?: number | null; event_id?: string | null }; defaultRules?: string | null; verifiedSeatState?: string | null }
 type Row = { id: string; token: string; status: string; content: DossierContent; participants: DossierParticipant[]; sent_at: string | null; completed_at: string | null };
 
-export function DossierPanel({ booking, defaultRules }: Props) {
+export function DossierPanel({ booking, defaultRules, verifiedSeatState }: Props) {
   const [row, setRow] = useState<Row | null>(null);
   const [c, setC] = useState<DossierContent>(() => defaultDossier(booking.activity, defaultRules));
   const [needs, setNeeds] = useState(c.needs.join('\n'));
@@ -20,7 +21,8 @@ export function DossierPanel({ booking, defaultRules }: Props) {
   const [src, setSrc] = useState<DossierSource | null>(null);
   const [extraText, setExtraText] = useState((c.extras ?? []).filter((x) => !EXTRA_OPTIONS.includes(x)).join('\n'));
   const apply = (next: DossierContent) => { setC(next); setNeeds(next.needs.join('\n')); setRules(next.rules.join('\n')); setExtraText((next.extras ?? []).filter((x) => !EXTRA_OPTIONS.includes(x)).join('\n')); };
-  const paid = !!booking.paid_amount_cents || booking.status === 'confirmada';
+  const [seatState, setSeatState] = useState(verifiedSeatState);
+  const paid = canPrepareDossier(booking, seatState);
   const discipline = dossierDiscipline(src?.discipline || c.discipline, booking.activity, c);
   const ferrata = discipline === 'ferratas';
   const canyoning = discipline === 'barranquismo';
@@ -39,6 +41,11 @@ export function DossierPanel({ booking, defaultRules }: Props) {
     let alive = true;
     setLoading(true);
     (async () => {
+      if (booking.event_id && verifiedSeatState === undefined) {
+        const { data: seats } = await supabase.from('activity_event_bookings').select('state').eq('booking_id', booking.id).eq('event_id', booking.event_id).maybeSingle();
+        if (!alive) return;
+        setSeatState(seats?.state ?? null);
+      }
       const [{ data }, ev, sh] = await Promise.all([
         supabase.from('activity_dossiers').select('id, token, status, content, participants, sent_at, completed_at').eq('booking_id', booking.id),
         booking.event_id ? supabase.from('activity_events').select('category, title, starts_at, meeting_point_public, meeting_point_private, rules, steps, whatsapp_group_url, catalog_snapshot').eq('id', booking.event_id).maybeSingle() : Promise.resolve({ data: null }),
@@ -67,6 +74,7 @@ export function DossierPanel({ booking, defaultRules }: Props) {
   const toggleExtra = (x: string, on: boolean) => setC({ ...c, extras: on ? [...(c.extras ?? []), x] : (c.extras ?? []).filter((y) => y !== x) });
   const content = (): DossierContent => normalizeDossierForm({ ...c, whatsappGroup: safeWhatsappGroup(c.whatsappGroup) ?? '', needs: lines(needs), rules: lines(rules), schedule: c.schedule.filter((s) => s.label.trim()), extras: [...(c.extras ?? []).filter((x) => extraOptions.includes(x)), ...lines(extraText)] }, discipline);
   const save = async (): Promise<Row | null> => {
+    if (!paid || loading) return null;
     setBusy(true);
     const payload = { booking_id: booking.id, content: content() as never };
     const q = row ? supabase.from('activity_dossiers').update(payload).eq('id', row.id) : supabase.from('activity_dossiers').insert(payload);
@@ -101,7 +109,7 @@ export function DossierPanel({ booking, defaultRules }: Props) {
         <h3 id="dossier-title" className="font-heading font-semibold text-foreground">Dossier · Pasos a seguir</h3>
         <span className="rounded-full border border-primary/50 px-2 py-0.5 text-xs text-primary">{statusLabel}</span>
       </div>
-      {!paid && <p className="mb-3 text-sm text-muted-foreground">Disponible cuando la reserva esté pagada o confirmada sin señal.</p>}
+      {!paid && <p className="mb-3 text-sm text-muted-foreground">{booking.event_id ? 'Disponible cuando las plazas de esta reserva estén confirmadas.' : 'Disponible cuando la reserva esté pagada o confirmada sin señal.'}</p>}
       {loading && <p role="status" className="mb-3 text-sm text-muted-foreground">Cargando formulario de la actividad…</p>}
       <fieldset disabled={!paid || busy || loading} className="space-y-4">
         {src && (

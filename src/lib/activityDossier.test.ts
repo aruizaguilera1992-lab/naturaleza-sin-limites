@@ -1,8 +1,20 @@
 import { describe, it, expect } from 'vitest';
+import { participantsFromDossiers } from './activityDossier';
 import { suggestWetsuit, suggestBootie, participantErrors, ferrataParticipantErrors, canyoningParticipantErrors, isFerrata, isCanyoning, SELAND_WETSUIT, SELAND_BOOTIES, type DossierParticipant } from './activityDossier';
 const ok = { fullName: 'Ana López', docId: '12345678Z', birthDate: '1990-01-01', phone: '600000000', emergencyName: 'Luis', emergencyPhone: '611111111' };
 const adult: DossierParticipant = { ...ok, participantType: 'adult', heightCm: 170, weightKg: 65, waistCm: 80, headCm: 56 };
 const canyonAdult: DossierParticipant = { ...adult, chestCm: 95, hipCm: 96, footEu: 42, sizeGroup: 'hombre' };
+describe('participantes del dossier en inscritos', () => {
+  it('recupera medidas cuando la relación devuelve un dossier único', () => {
+    expect(participantsFromDossiers({ participants: [adult] })).toEqual([adult]);
+  });
+  it('conserva medidas cuando la relación devuelve una lista de dossiers', () => {
+    expect(participantsFromDossiers([{ participants: [canyonAdult] }])).toEqual([canyonAdult]);
+  });
+  it('sin dossier devuelve cero participantes', () => {
+    expect(participantsFromDossiers(null)).toEqual([]);
+  });
+});
 describe('ficha de medidas de barranquismo', () => {
   it('un adulto con todas las medidas no necesita tutor ni autorización', () => { expect(canyoningParticipantErrors(canyonAdult)).toEqual([]); });
   it('requiere pecho, cadera y número de pie para el equipo de barranquismo', () => { expect(canyoningParticipantErrors({ ...canyonAdult, chestCm: null, hipCm: null, footEu: null })).toEqual(['Contorno de pecho', 'Contorno de cadera', 'Número de pie']); });
