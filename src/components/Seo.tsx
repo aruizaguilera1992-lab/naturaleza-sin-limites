@@ -1,5 +1,5 @@
 import { Helmet } from 'react-helmet-async';
-import { absoluteUrl } from '@/lib/site';
+import { absoluteUrl, DEFAULT_OG_IMAGE } from '@/lib/site';
 
 interface SeoProps {
   /** Título completo de la pestaña y de los resultados de búsqueda. */
@@ -10,6 +10,8 @@ interface SeoProps {
   /** Marca la página como no indexable (404, rutas privadas). */
   noindex?: boolean;
   type?: 'website' | 'article';
+  /** Imagen para compartir (ruta interna o URL absoluta). */
+  image?: string;
 }
 
 /**
@@ -18,6 +20,7 @@ interface SeoProps {
  */
 export function Seo({ title, description, path, noindex = false, type = 'website' }: SeoProps) {
   const url = absoluteUrl(path);
+  const imageUrl = absoluteUrl(image);
 
   return (
     <Helmet>
@@ -28,9 +31,11 @@ export function Seo({ title, description, path, noindex = false, type = 'website
       <meta property="og:description" content={description} />
       <meta property="og:type" content={type} />
       <meta property="og:url" content={url} />
+      <meta property="og:image" content={imageUrl} />
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={title} />
       <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={imageUrl} />
       {noindex && <meta name="robots" content="noindex, follow" />}
     </Helmet>
   );

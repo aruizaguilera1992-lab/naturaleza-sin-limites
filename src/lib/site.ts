@@ -18,3 +18,6 @@ export function absoluteUrl(path = '/'): string {
   if (/^https?:\/\//i.test(path)) return path;
   return `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`;
 }
+
+/** Imagen para compartir por defecto (1200x630). */
+export const DEFAULT_OG_IMAGE = '/images/og-share.jpg';

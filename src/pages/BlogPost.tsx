@@ -1,4 +1,4 @@
-import { absoluteUrl } from '@/lib/site';
+import { absoluteUrl, DEFAULT_OG_IMAGE } from '@/lib/site';
 import { useState } from 'react';
 import { useParams, Navigate } from 'react-router-dom';
 import { BlogPresentation } from '@/components/blog/BlogPresentation';
@@ -63,7 +63,7 @@ export default function BlogPost() {
         {/* Open Graph */}
         <meta property="og:title" content={post.seo.metaTitle} />
         <meta property="og:description" content={post.seo.metaDescription} />
-        <meta property="og:image" content={post.seo.ogImage} />
+        <meta property="og:image" content={absoluteUrl(post.seo.ogImage || DEFAULT_OG_IMAGE)} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={absoluteUrl(`/blog/${post.slug}`)} />
         
@@ -71,7 +71,7 @@ export default function BlogPost() {
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={post.seo.metaTitle} />
         <meta name="twitter:description" content={post.seo.metaDescription} />
-        <meta name="twitter:image" content={post.seo.ogImage} />
+        <meta name="twitter:image" content={absoluteUrl(post.seo.ogImage || DEFAULT_OG_IMAGE)} />
         
         {/* Article metadata */}
         <meta property="article:published_time" content={post.publishedAt} />
