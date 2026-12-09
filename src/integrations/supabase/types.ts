@@ -806,6 +806,67 @@ export type Database = {
         }
         Relationships: []
       }
+      event_dossiers: {
+        Row: {
+          completed_at: string | null
+          content: NonNullable<Json>
+          created_at: string
+          event_id: string
+          expires_at: string | null
+          id: string
+          participants: NonNullable<Json>
+          rgpd_accepted_at: string | null
+          sent_at: string | null
+          status: string
+          token: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          content?: NonNullable<Json>
+          created_at?: string
+          event_id: string
+          expires_at?: string | null
+          id?: string
+          participants?: NonNullable<Json>
+          rgpd_accepted_at?: string | null
+          sent_at?: string | null
+          status?: string
+          token?: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          content?: NonNullable<Json>
+          created_at?: string
+          event_id?: string
+          expires_at?: string | null
+          id?: string
+          participants?: NonNullable<Json>
+          rgpd_accepted_at?: string | null
+          sent_at?: string | null
+          status?: string
+          token?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_dossiers_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "activity_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_dossiers_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "activity_events_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       newsletter_campaigns: {
         Row: {
           audience_at: string | null
@@ -1393,6 +1454,10 @@ export type Database = {
         Args: { _participant: Json; _rgpd: boolean; _token: string }
         Returns: Json
       }
+      add_event_dossier_participant: {
+        Args: { _participant: Json; _rgpd: boolean; _token: string }
+        Returns: Json
+      }
       admin_delete_activity_event: { Args: { _id: string }; Returns: Json }
       admin_delete_activity_sheet: { Args: { _id: string }; Returns: Json }
       admin_delete_booking: { Args: { _id: string }; Returns: Json }
@@ -1470,6 +1535,7 @@ export type Database = {
         Args: { p_category: string; p_slug: string }
         Returns: Json
       }
+      get_event_dossier: { Args: { _token: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

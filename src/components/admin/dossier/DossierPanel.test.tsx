@@ -42,3 +42,12 @@ it('no guarda un dossier de grupo abierto sin plazas verificadas', async () => {
   fireEvent.click(save);
   expect(fixture.saved).toBeNull();
 });
+it('guarda un único dossier en la salida y no en una reserva', async () => {
+  fixture.category = 'vias-ferratas';
+  render(<DossierPanel globalEvent booking={{ id: 'salida', event_id: 'salida', activity: 'Ruta confirmada', contact: '', status: 'publicada' }} />);
+  const save = screen.getByRole('button', { name: /^Guardar$/ });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
+  await waitFor(() => expect(fixture.saved).toMatchObject({ event_id: 'salida', content: { discipline: 'ferratas' } }));
+  expect(fixture.saved).not.toHaveProperty('booking_id');
+});

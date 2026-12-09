@@ -1240,7 +1240,7 @@ export default function Admin() {
         )}
         <div className="mt-6"><StatusSelect table="bookings" id={b.id} value={b.status} /></div>
         <NotesField key={b.id} id={b.id} value={b.admin_notes} onSave={(n) => updateNotes("bookings", b.id, n)} />
-        <DossierPanel key={`dossier-${b.id}`} booking={b} defaultRules={(ev as { rules?: string | null } | undefined)?.rules ?? null} />
+        <DossierPanel key={`dossier-${b.event_id ?? b.id}`} booking={b} globalEvent={!!b.event_id} defaultRules={(ev as { rules?: string | null } | undefined)?.rules ?? null} />
         <DeleteRecordButton target="booking" id={b.id} onDeleted={() => { setSelectedId(null); loadData(); }} />
       </section>
     );

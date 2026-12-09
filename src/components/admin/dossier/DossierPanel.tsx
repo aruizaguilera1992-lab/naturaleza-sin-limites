@@ -8,10 +8,10 @@ import { toast } from 'sonner';
 import { canPrepareDossier } from '@/lib/dossierEligibility';
 import { defaultDossier, dossierDiscipline, dossierExtras, normalizeDossierForm, lines, safeWhatsappGroup, syncDossier, EXTRA_OPTIONS, type DossierSource, type DossierProfile, whatsappDossierText, type DossierContent, type DossierParticipant } from '@/lib/activityDossier';
 
-interface Props { booking: { id: string; activity: string; name?: string | null; email?: string | null; phone?: string | null; contact: string; status: string; paid_amount_cents?: number | null; event_id?: string | null }; defaultRules?: string | null; verifiedSeatState?: string | null }
+interface Props { booking: { id: string; activity: string; name?: string | null; email?: string | null; phone?: string | null; contact: string; status: string; paid_amount_cents?: number | null; event_id?: string | null }; defaultRules?: string | null; verifiedSeatState?: string | null; globalEvent?: boolean }
 type Row = { id: string; token: string; status: string; content: DossierContent; participants: DossierParticipant[]; sent_at: string | null; completed_at: string | null };
 
-export function DossierPanel({ booking, defaultRules, verifiedSeatState }: Props) {
+export function DossierPanel({ booking, defaultRules, verifiedSeatState, globalEvent = false }: Props) {
   const [row, setRow] = useState<Row | null>(null);
   const [c, setC] = useState<DossierContent>(() => defaultDossier(booking.activity, defaultRules));
   const [needs, setNeeds] = useState(c.needs.join('\n'));
@@ -22,7 +22,8 @@ export function DossierPanel({ booking, defaultRules, verifiedSeatState }: Props
   const [extraText, setExtraText] = useState((c.extras ?? []).filter((x) => !EXTRA_OPTIONS.includes(x)).join('\n'));
   const apply = (next: DossierContent) => { setC(next); setNeeds(next.needs.join('\n')); setRules(next.rules.join('\n')); setExtraText((next.extras ?? []).filter((x) => !EXTRA_OPTIONS.includes(x)).join('\n')); };
   const [seatState, setSeatState] = useState(verifiedSeatState);
-  const paid = canPrepareDossier(booking, seatState);
+  const paid = globalEvent || canPrepareDossier(booking, seatState);
+  const table = globalEvent ? 'event_dossiers' : 'activity_dossiers';
   const discipline = dossierDiscipline(src?.discipline || c.discipline, booking.activity, c);
   const ferrata = discipline === 'ferratas';
   const canyoning = discipline === 'barranquismo';
@@ -41,13 +42,13 @@ export function DossierPanel({ booking, defaultRules, verifiedSeatState }: Props
     let alive = true;
     setLoading(true);
     (async () => {
-      if (booking.event_id && verifiedSeatState === undefined) {
+      if (!globalEvent && booking.event_id && verifiedSeatState === undefined) {
         const { data: seats } = await supabase.from('activity_event_bookings').select('state').eq('booking_id', booking.id).eq('event_id', booking.event_id).maybeSingle();
         if (!alive) return;
         setSeatState(seats?.state ?? null);
       }
       const [{ data }, ev, sh] = await Promise.all([
-        supabase.from('activity_dossiers').select('id, token, status, content, participants, sent_at, completed_at').eq('booking_id', booking.id),
+        supabase.from(table as 'activity_dossiers').select('id, token, status, content, participants, sent_at, completed_at').eq((globalEvent ? 'event_id' : 'booking_id') as 'booking_id', globalEvent ? booking.event_id! : booking.id),
         booking.event_id ? supabase.from('activity_events').select('category, title, starts_at, meeting_point_public, meeting_point_private, rules, steps, whatsapp_group_url, catalog_snapshot').eq('id', booking.event_id).maybeSingle() : Promise.resolve({ data: null }),
         supabase.from('activity_sheets').select('content').eq('booking_id', booking.id).limit(1),
       ]);
@@ -76,8 +77,8 @@ export function DossierPanel({ booking, defaultRules, verifiedSeatState }: Props
   const save = async (): Promise<Row | null> => {
     if (!paid || loading) return null;
     setBusy(true);
-    const payload = { booking_id: booking.id, content: content() as never };
-    const q = row ? supabase.from('activity_dossiers').update(payload).eq('id', row.id) : supabase.from('activity_dossiers').insert(payload);
+    const payload = globalEvent ? { event_id: booking.event_id!, content: content() as never } : { booking_id: booking.id, content: content() as never };
+    const q = row ? supabase.from(table as 'activity_dossiers').update(payload as never).eq('id', row.id) : supabase.from(table as 'activity_dossiers').insert(payload as never);
     const { data, error } = await q.select('id, token, status, content, participants, sent_at, completed_at').single();
     setBusy(false);
     if (error) { toast.error('No se pudo guardar el dossier'); return null; }
@@ -94,9 +95,16 @@ export function DossierPanel({ booking, defaultRules, verifiedSeatState }: Props
     if (error || !(data as { ok?: boolean })?.ok) { toast.error('No se pudo enviar el correo'); return; }
     setRow({ ...r, status: r.status === 'completado' ? r.status : 'enviado', sent_at: new Date().toISOString() }); toast.success(`Dossier enviado a ${email}`);
   };
+  const publicLink = async () => {
+    const r = await save(); if (!r) return null;
+    const { error } = await supabase.from(table as 'activity_dossiers').update({ status: 'enviado', sent_at: new Date().toISOString() }).eq('id', r.id);
+    if (error) { toast.error('No se pudo activar el enlace'); return null; }
+    setRow({ ...r, status: 'enviado' }); return link(r);
+  };
   const sendWhatsapp = async () => {
+    if (globalEvent) { const url = await publicLink(); if (url) window.open(`https://wa.me/?text=${encodeURIComponent(whatsappDossierText(null, booking.activity, url))}`, '_blank', 'noopener,noreferrer'); return; }
     const r = await save(); if (!r) return;
-    if (r.status === 'borrador') { await supabase.from('activity_dossiers').update({ status: 'enviado', sent_at: new Date().toISOString() }).eq('id', r.id); setRow({ ...r, status: 'enviado' }); }
+    if (r.status === 'borrador') { await supabase.from(table as 'activity_dossiers').update({ status: 'enviado', sent_at: new Date().toISOString() }).eq('id', r.id); setRow({ ...r, status: 'enviado' }); }
     const phone = (booking.phone ?? '').replace(/\D/g, '');
     const to = phone.length === 9 ? `34${phone}` : phone;
     window.open(`https://wa.me/${to}?text=${encodeURIComponent(whatsappDossierText(booking.name ?? null, booking.activity, link(r)))}`, '_blank', 'noopener,noreferrer');
@@ -106,10 +114,11 @@ export function DossierPanel({ booking, defaultRules, verifiedSeatState }: Props
   return (
     <section aria-labelledby="dossier-title" className="mt-4 rounded-xl border border-border bg-background/60 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 id="dossier-title" className="font-heading font-semibold text-foreground">Dossier · Pasos a seguir</h3>
+        <h3 id="dossier-title" className="font-heading font-semibold text-foreground">{globalEvent ? "Dossier global de la salida" : "Dossier · Pasos a seguir"}</h3>
         <span className="rounded-full border border-primary/50 px-2 py-0.5 text-xs text-primary">{statusLabel}</span>
       </div>
       {!paid && <p className="mb-3 text-sm text-muted-foreground">{booking.event_id ? 'Disponible cuando las plazas de esta reserva estén confirmadas.' : 'Disponible cuando la reserva esté pagada o confirmada sin señal.'}</p>}
+      {globalEvent && <p className="mb-3 text-sm text-muted-foreground">Un solo enlace para todos los participantes de esta salida. Sus medidas se guardan aquí, no en la ficha de cada cliente.</p>}
       {loading && <p role="status" className="mb-3 text-sm text-muted-foreground">Cargando formulario de la actividad…</p>}
       <fieldset disabled={!paid || busy || loading} className="space-y-4">
         {src && (
@@ -135,7 +144,7 @@ export function DossierPanel({ booking, defaultRules, verifiedSeatState }: Props
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={save}><Save className="mr-1 h-4 w-4" />Guardar</Button>
-          <Button type="button" onClick={sendEmail}><Mail className="mr-1 h-4 w-4" />Enviar por email</Button>
+          {globalEvent ? <Button type="button" onClick={async () => { const url = await publicLink(); if (url) { await navigator.clipboard.writeText(url); toast.success("Enlace público copiado para todo el grupo"); } }}>Copiar enlace público</Button> : <Button type="button" onClick={sendEmail}><Mail className="mr-1 h-4 w-4" />Enviar por email</Button>}
           <Button type="button" variant="outline" onClick={sendWhatsapp}><MessageCircle className="mr-1 h-4 w-4" />Enviar por WhatsApp</Button>
         </div>
       </fieldset>

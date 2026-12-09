@@ -1,2 +1,3 @@
 # Dossier preparation
-- Open-group attendees and booking details reuse DossierPanel, verifying activity_event_bookings.state before enabling preparation; every dossier remains linked to its original booking. Why: confirmed seats, not a generic payment status, authorize the group form and preserve participant attribution.
+- Public outings use one event_dossiers row per event, managed through DossierPanel globalEvent; private bookings keep activity_dossiers. Why: one group link collects everyone without assigning submissions to a customer.
+- Shared-token RPCs return only content and counts, never participant data; individual submissions append under a row lock. Why: protects other participants and concurrent entries.

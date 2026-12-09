@@ -14,7 +14,7 @@ import { levelOfferPhotos } from '@/data/levelOffers';
 import { ParticipantMeasurements } from '@/components/shared/ParticipantMeasurements';
 
 const blank = (): DossierParticipant => ({ fullName: '' });
-type Data = { content: DossierContent; status: string; registered: number; activity: string; date: string | null; people: string | null };
+type Data = { global?: boolean; content: DossierContent; status: string; registered: number; activity: string; date: string | null; people: string | null };
 
 export default function DossierActividad() {
   const { token = '' } = useParams();
@@ -33,12 +33,16 @@ export default function DossierActividad() {
   const whatsappGroup = safeWhatsappGroup(d?.content.whatsappGroup);
 
   useEffect(() => {
-    supabase.rpc('get_activity_dossier' as never, { _token: token } as never).then(({ data, error }) => {
+    (async () => {
+      const event = await supabase.rpc('get_event_dossier', { _token: token });
+      if ((event.data as { available?: boolean })?.available) return event;
+      return supabase.rpc('get_activity_dossier' as never, { _token: token } as never);
+    })().then(({ data, error }) => {
       const r = data as unknown as ({ available?: boolean } & Data) | null;
       if (error || !r?.available) { setState('off'); return; }
       setD({ ...r, content: normalizeDossierForm(r.content, dossierDiscipline(r.content.discipline, r.activity, r.content)) }); setState('ok');
       if (r.content.profile) setProfile(r.content.profile);
-      void supabase.functions.invoke('activity-sheet-photo', { body: { dossierToken: token } }).then(({ data: ph }) => {
+      if (!r.global) void supabase.functions.invoke('activity-sheet-photo', { body: { dossierToken: token } }).then(({ data: ph }) => {
         const p = ph as { url?: string | null; profile?: DossierProfile } | null;
         if (p?.profile) setProfile(p.profile);
         if (p?.url) setPhotoUrl(p.url);
@@ -69,7 +73,7 @@ export default function DossierActividad() {
     if (errs.length) { setMsg(`Revisa: ${errs.join(' · ')}`); return; }
     if (!rulesOk || !rgpd) { setMsg('Acepta las normas y el tratamiento de los datos.'); return; }
     setBusy(true); setMsg(null);
-    const { data } = await supabase.rpc('add_dossier_participant' as never, { _token: token, _participant: ps[0], _rgpd: true } as never);
+    const { data } = await supabase.rpc((d?.global ? 'add_event_dossier_participant' : 'add_dossier_participant') as never, { _token: token, _participant: ps[0], _rgpd: true } as never);
     setBusy(false);
     const res = data as unknown as { ok?: boolean; registered?: number } | null;
     if (res?.ok) {

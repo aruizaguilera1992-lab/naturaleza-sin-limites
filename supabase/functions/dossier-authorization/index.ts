@@ -23,7 +23,8 @@ Deno.serve(async (req) => {
       if (error || !user.user) return json({ error: 'Acceso no autorizado' }, 401);
       const { data: admin } = await db.rpc('has_role', { _user_id: user.user.id, _role: 'admin' });
       if (admin !== true) return json({ error: 'Acceso no autorizado' }, 403);
-      const { data: dossier } = await db.from('activity_dossiers').select('participants').eq('id', parsed.data.dossierId).maybeSingle();
+      const { data: privateDossier } = await db.from('activity_dossiers').select('participants').eq('id', parsed.data.dossierId).maybeSingle();
+      const dossier = privateDossier ?? (await db.from('event_dossiers').select('participants').eq('id', parsed.data.dossierId).maybeSingle()).data;
       if (!dossier || !dossierAuthorizationPath(parsed.data.dossierId, parsed.data.path) || !dossier.participants.some((p: { authorization?: { path?: string } }) => p.authorization?.path === parsed.data.path)) return json({ error: 'Archivo no disponible' }, 404);
       const { data, error: signError } = await db.storage.from(BUCKET).createSignedUrl(parsed.data.path, 60);
       if (signError || !data) return json({ error: 'Archivo no disponible' }, 404);
@@ -34,9 +35,10 @@ Deno.serve(async (req) => {
     const token = form.get('token'); const file = form.get('file');
     if (typeof token !== 'string' || !/^[a-f0-9]{48}$/.test(token) || !(file instanceof File)) return json({ error: 'Datos no válidos' }, 400);
     if (!file.size || file.size > MAX_FILE_BYTES) return json({ error: 'Adjunta un archivo de hasta 5 MB' }, 400);
-    const { data: dossier } = await db.from('activity_dossiers').select('id, status, expires_at, booking_id, content').eq('token', token).maybeSingle();
+    const { data: privateDossier } = await db.from('activity_dossiers').select('id, status, expires_at, booking_id, content').eq('token', token).maybeSingle();
+    const dossier = privateDossier ?? (await db.from('event_dossiers').select('id, status, expires_at, event_id, content').eq('token', token).maybeSingle()).data;
     if (!dossier || !['enviado', 'completado'].includes(dossier.status) || (dossier.expires_at && new Date(dossier.expires_at) < new Date())) return json({ error: 'Enlace no disponible' }, 403);
-    const { data: booking } = await db.from('bookings').select('activity').eq('id', dossier.booking_id).maybeSingle();
+    const booking = 'booking_id' in dossier ? (await db.from('bookings').select('activity').eq('id', dossier.booking_id).maybeSingle()).data : { activity: (await db.from('activity_events').select('title').eq('id', dossier.event_id).maybeSingle()).data?.title };
     if (!supportsDossierAuthorization(dossier.content, booking?.activity ?? '')) return json({ error: 'Actividad no válida' }, 403);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const extension = authorizationExtension(file.type, bytes);

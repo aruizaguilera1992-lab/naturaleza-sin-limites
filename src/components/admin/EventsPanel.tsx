@@ -162,7 +162,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
   const [advanced, setAdvanced] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [attendees, setAttendees] = useState<Record<string, Attendee[]>>({});
-  const [dossierBookingId, setDossierBookingId] = useState<string | null>(null);
+  const [dossierEventId, setDossierEventId] = useState<string | null>(null);
   const [fromCatalog, setFromCatalog] = useState<{ name: string; matched: boolean } | null>(null);
   // Ficha de la actividad con los mismos campos que Catálogo y Grupo privado.
   const [fields, setFields] = useState<ActivityFields | null>(null);
@@ -550,6 +550,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
           >
             <Users className="mr-1 h-4 w-4" /> Inscritos
           </Button>
+          <Button size="sm" variant="outline" aria-expanded={dossierEventId === event.id} onClick={() => setDossierEventId(current => current === event.id ? null : event.id)}><List className="mr-1 h-4 w-4" />Dossier global</Button>
           <Button size="sm" variant="outline" onClick={() => startEdit(event)} aria-label="Editar">
             <Pencil className="h-4 w-4" />
           </Button>
@@ -564,6 +565,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
             label="Eliminar"
           />
         </div>
+        {dossierEventId === event.id && <div className="w-full min-w-0"><DossierPanel key={event.id} globalEvent booking={{ id: event.id, event_id: event.id, activity: event.title, contact: '', status: event.status }} defaultRules={event.rules} /></div>}
         {openId === event.id && (
           <div className="w-full border-t border-border pt-3">
             {attendees[event.id] === undefined ? (
@@ -595,14 +597,9 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
                       ) : (
                         <Badge variant="secondary">Sin pago</Badge>
                       )}
-                      {a.state === 'confirmada' && (
-                        <Button size="sm" variant="outline" aria-expanded={dossierBookingId === a.booking_id} onClick={() => setDossierBookingId((current) => current === a.booking_id ? null : a.booking_id)}>
-                          <List className="mr-1 h-4 w-4" />Formulario de medidas
-                        </Button>
-                      )}
                     </div>
                     <div className="w-full">
-                      <p className="text-xs font-medium text-foreground">Datos del dossier: {a.registered.length} de {a.participants}</p>
+                      <p className="text-xs font-medium text-foreground">Dossier anterior por reserva: {a.registered.length} de {a.participants}</p>
                       {a.registered.length > 0 && (
                         <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
                           {a.registered.map((p, i) => (
@@ -611,11 +608,6 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
                         </ul>
                       )}
                     </div>
-                    {a.state === 'confirmada' && dossierBookingId === a.booking_id && (
-                      <div className="w-full min-w-0">
-                        <DossierPanel key={a.booking_id} booking={{ id: a.booking_id, activity: a.activity || event.title, name: a.name, email: a.email, phone: a.phone, contact: a.contact ?? '', status: a.status, paid_amount_cents: a.paid_amount_cents, event_id: event.id }} defaultRules={event.rules} verifiedSeatState={a.state} />
-                      </div>
-                    )}
                   </li>
                 ))}
               </ul>

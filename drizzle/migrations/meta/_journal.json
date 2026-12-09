@@ -337,6 +337,13 @@
       "when": 1796207697931,
       "tag": "0047_dossier_individual_participants",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796833707851,
+      "tag": "0048_global_event_dossiers",
+      "breakpoints": true
     }
   ]
 }
