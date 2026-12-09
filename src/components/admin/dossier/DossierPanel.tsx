@@ -114,7 +114,7 @@ export function DossierPanel({ booking, defaultRules, verifiedSeatState, globalE
   return (
     <section aria-labelledby="dossier-title" className="mt-4 rounded-xl border border-border bg-background/60 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 id="dossier-title" className="font-heading font-semibold text-foreground">{globalEvent ? "Dossier global de la salida" : "Dossier · Pasos a seguir"}</h3>
+        <h3 id="dossier-title" className="font-heading font-semibold text-foreground">{globalEvent ? "Dossier global" : "Dossier · Pasos a seguir"}</h3>
         <span className="rounded-full border border-primary/50 px-2 py-0.5 text-xs text-primary">{statusLabel}</span>
       </div>
       {!paid && <p className="mb-3 text-sm text-muted-foreground">{booking.event_id ? 'Disponible cuando las plazas de esta reserva estén confirmadas.' : 'Disponible cuando la reserva esté pagada o confirmada sin señal.'}</p>}
