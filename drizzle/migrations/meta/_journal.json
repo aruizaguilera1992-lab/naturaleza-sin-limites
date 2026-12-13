@@ -344,6 +344,13 @@
       "when": 1796833707851,
       "tag": "0048_global_event_dossiers",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797193390504,
+      "tag": "0049_general_event_dossier_participants",
+      "breakpoints": true
     }
   ]
 }
