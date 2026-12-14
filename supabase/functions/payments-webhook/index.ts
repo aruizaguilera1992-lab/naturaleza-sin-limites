@@ -49,13 +49,13 @@ function customerIntent(opts: {
 
 function businessIntent(opts: {
   paymentRequestId: string; concept: string; amount: string; reference: string;
-  customerEmail: string | null; env: StripeEnv; type: string; context?: Partial<BookingEmailData>;
+  customerEmail: string | null; env: StripeEnv; type: string; additionalPayment?: boolean; context?: Partial<BookingEmailData>;
 }): NotificationIntent {
   return {
     kind: "pago_confirmado_negocio",
     dedupeKey: `payment_confirmed_business:${opts.paymentRequestId}`,
     recipients: businessRecipients(),
-    ...renderBookingEmail({ ...opts.context, variant: "payment_admin", state: opts.type === "reserva con fecha solicitada" ? "fecha_pendiente" : "pago_recibido", activity: opts.context?.activity ?? opts.concept, email: opts.customerEmail, reference: opts.reference, sandbox: opts.env === "sandbox" }),
+    ...renderBookingEmail({ ...opts.context, variant: "payment_admin", state: !opts.additionalPayment && opts.type === "reserva con fecha solicitada" ? "fecha_pendiente" : "pago_recibido", activity: opts.context?.activity ?? opts.concept, email: opts.customerEmail, reference: opts.reference, sandbox: opts.env === "sandbox" }),
   };
 }
 
@@ -365,6 +365,7 @@ async function fulfill(session: any, env: StripeEnv) {
       customerEmail: email,
       env,
       type: pr.booking_id ? (hasEvent ? "reserva en salida programada" : "reserva con fecha solicitada") : "contacto",
+      additionalPayment: hasPriorPayment,
     }),
   ];
   // Seat-confirmed email for scheduled outings is only queued AFTER the seats

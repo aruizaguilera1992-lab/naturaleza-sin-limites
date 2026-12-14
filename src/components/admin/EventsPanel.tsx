@@ -28,6 +28,9 @@ import { catalogKeyForEvent, fieldsFromCatalog, fieldsFromSnapshot, saveFieldsTo
 import { safeWhatsappGroup } from "@/lib/safeWhatsapp";
 import type { CatalogOverride } from "@/lib/catalogSync";
 import type { Json } from "@/integrations/supabase/types";
+import { BookingEconomics } from "@/components/admin/payments/BookingEconomics";
+import { getStripeEnvironment } from "@/lib/stripe";
+import type { BookingPaymentSummary } from "@/lib/bookingPayments";
 
 interface EventRow {
   id: string;
@@ -85,7 +88,6 @@ interface Attendee {
   contact: string | null;
   email: string | null;
   phone: string | null;
-  paid_amount_cents: number | null;
   /** Datos que cada participante ha enviado desde el dossier compartido. */
   registered: DossierParticipant[];
 }
@@ -99,8 +101,8 @@ const participantSummary = (p: DossierParticipant) => [
 ].filter(Boolean).join(" · ");
 
 const ATTENDEE_STATE: Record<string, string> = {
-  bloqueada: "Pendiente de pago",
-  confirmada: "Confirmada",
+  bloqueada: "Plaza bloqueada",
+  confirmada: "Plaza confirmada",
 };
 
 const DEFAULT_GUIDE = "Antonio Ruiz Aguilera";
@@ -162,6 +164,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
   const [advanced, setAdvanced] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [attendees, setAttendees] = useState<Record<string, Attendee[]>>({});
+  const [paymentSummaries, setPaymentSummaries] = useState<Record<string, BookingPaymentSummary>>({});
   const [dossierEventId, setDossierEventId] = useState<string | null>(null);
   const [fromCatalog, setFromCatalog] = useState<{ name: string; matched: boolean } | null>(null);
   // Ficha de la actividad con los mismos campos que Catálogo y Grupo privado.
@@ -199,7 +202,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
     const { data, error } = await supabase
       .from("activity_event_bookings")
       .select(
-        "id, booking_id, participants, state, booking:bookings(activity, status, name, contact, email, phone, paid_amount_cents, activity_dossiers(participants))",
+        "id, booking_id, participants, state, booking:bookings(activity, status, name, contact, email, phone, activity_dossiers(participants))",
       )
       .eq("event_id", eventId)
       .neq("state", "liberada")
@@ -223,11 +226,24 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
         contact: b?.contact ?? null,
         email: b?.email ?? null,
         phone: b?.phone ?? null,
-        paid_amount_cents: b?.paid_amount_cents ?? null,
         registered,
       };
     });
     setAttendees((prev) => ({ ...prev, [eventId]: rows }));
+    try {
+      const environment = getStripeEnvironment();
+      const results = await Promise.all(rows.map(async (row) => ({
+        id: row.booking_id,
+        result: await supabase.rpc("booking_payment_summary", { _booking_id: row.booking_id, _environment: environment }),
+      })));
+      setPaymentSummaries((prev) => ({
+        ...prev,
+        ...Object.fromEntries(results.filter((row) => row.result.data).map((row) => [row.id, row.result.data as BookingPaymentSummary])),
+      }));
+      if (results.some((row) => row.result.error)) setMessage("Inscritos cargados, pero algún resumen económico requiere revisión.");
+    } catch {
+      setMessage("Inscritos cargados; no se pudo comprobar el entorno económico activo.");
+    }
   };
 
   const load = useCallback(async () => {
@@ -591,13 +607,10 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
                       <span className="text-xs text-muted-foreground">
                         {a.participants} {a.participants === 1 ? "plaza" : "plazas"}
                       </span>
+                      <Badge variant="outline">Reserva: {a.status}</Badge>
                       <Badge variant="outline">{ATTENDEE_STATE[a.state] ?? a.state}</Badge>
-                      {a.paid_amount_cents ? (
-                        <Badge>Señal {(a.paid_amount_cents / 100).toFixed(2)} €</Badge>
-                      ) : (
-                        <Badge variant="secondary">Sin pago</Badge>
-                      )}
                     </div>
+                    <BookingEconomics summary={paymentSummaries[a.booking_id]} compact />
                     <div className="w-full">
                       <p className="text-xs font-medium text-foreground">Dossier anterior por reserva: {a.registered.length} de {a.participants}</p>
                       {a.registered.length > 0 && (

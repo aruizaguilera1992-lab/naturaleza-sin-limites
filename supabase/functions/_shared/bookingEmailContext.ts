@@ -13,15 +13,19 @@ export async function readBookingEmailContext(db: any, bookingId: string | null,
   const { data: link } = await db.from("activity_event_bookings").select("event_id").eq("booking_id", bookingId).maybeSingle();
   const { data: event } = link?.event_id ? await db.from("activity_events").select("starts_at, price_cents, whatsapp_group_url").eq("id", link.event_id).maybeSingle() : { data: null };
   const context: Partial<BookingEmailData> = { activity: booking.activity, date: event?.starts_at ?? booking.preferred_date, people: booking.number_of_people, name: booking.name, email: booking.email, phone: booking.phone, scheduled: Boolean(link), whatsappGroup: event?.whatsapp_group_url ?? null };
-  context.bookingDateConfirmed = received && !link && Boolean(booking.preferred_date) && booking.status !== "cancelada";
   if (!payment) return context;
-  let paymentQuery = db.from("payment_requests").select("id, kind, amount_cents, total_cents, status").eq("booking_id", bookingId);
+  let paymentQuery = db.from("payment_requests").select("id, kind, amount_cents, total_cents, status, retired_at").eq("booking_id", bookingId);
   if (payment.environment) paymentQuery = paymentQuery.eq("environment", payment.environment);
   const { data: rows, error: paymentError } = await paymentQuery;
   if (paymentError || !rows) return { ...context, money: { paymentCents: payment.amount_cents, currency: payment.currency } };
   // Snapshot for the atomic notification intent: this event's validated payment is included exactly once.
   const payments = rows.map((p: any) => received && p.id === payment.id ? { ...p, status: "pagado" } : p);
   const current = rows.find((p: any) => p.id === payment.id);
+  const hasPriorPayment = rows.some((p: any) => p.id !== payment.id && p.status === "pagado");
+  // The first validated private payment confirms the requested date. An additional
+  // partial payment acknowledges money only and never repeats that confirmation.
+  context.bookingDateConfirmed = received && !link && Boolean(booking.preferred_date) &&
+    !["cancelada", "incidencia_plazas"].includes(booking.status) && !hasPriorPayment;
   context.paymentKind = current?.kind;
   if (!context.scheduled && current?.kind === "senal" && booking.status !== "cancelada") {
     if (adminSignalEmail) context.manualConfirmation = true;
@@ -48,22 +52,43 @@ export async function readBookingEmailContext(db: any, bookingId: string | null,
     if (explicit) { context.paymentKind = "senal"; context.manualConfirmation = true; }
   }
   const money = reliableEmailMoney(payments, payment, DEPOSIT_RATE, event?.price_cents, Number(booking.number_of_people));
-  // An accepted private proposal is the agreed price, independently of the amount
-  // of this payment (a manual partial payment is not necessarily a 30% deposit).
-  const { data: acceptedSheet } = await db.from("activity_sheets").select("content, accepted_at").eq("booking_id", bookingId).maybeSingle();
-  const sheetUnit = Number(acceptedSheet?.content?.pricePerPersonEuros);
-  if (acceptedSheet?.accepted_at && Number.isFinite(sheetUnit) && sheetUnit > 0 && validPeople(booking.number_of_people)) {
-    money.unitCents = Math.round(sheetUnit * 100);
-    money.totalCents = money.unitCents * Number(booking.number_of_people);
-  } else if (money.totalCents == null && Number.isSafeInteger(current?.total_cents) && current.total_cents > 0) {
-    money.totalCents = current.total_cents;
+  let summary: any = null;
+  if (payment.environment && typeof db.rpc === "function") {
+    try {
+      const { data, error } = await db.rpc("booking_payment_summary", { _booking_id: bookingId, _environment: payment.environment });
+      if (!error) summary = data;
+    } catch {
+      // Optional enrichment: retain confirmation evidence and the compatibility total.
+      summary = null;
+    }
   }
-  if (money.totalCents != null) {
-    const percent = Math.min(100, Math.max(0, Number(booking.discount_percent) || 0));
-    const discount = Math.min(money.totalCents, percent > 0 ? Math.round(money.totalCents * percent / 100) : Math.max(0, Number(booking.discount_cents) || 0));
-    if (discount > 0) { money.grossCents = money.totalCents; money.discountCents = discount; money.discountPercent = percent > 0 ? percent : undefined; }
-    if (validPeople(booking.number_of_people) && event?.price_cents > 0 && money.grossCents == null) money.unitCents = event.price_cents;
-    money.totalCents = Math.max(0, money.totalCents - discount);
+  if (summary?.priceReliable) {
+    // Same agreed price and single discount as admin, get-payment and receipts.
+    // paidCents stays as the atomic snapshot above, including this payment once.
+    money.grossCents = summary.grossCents;
+    money.totalCents = summary.totalCents;
+    money.unitCents = summary.unitCents;
+    money.depositCents = summary.depositCents ?? money.depositCents;
+    money.discountCents = summary.discountCents;
+    money.discountPercent = summary.discountPercent > 0 ? summary.discountPercent : undefined;
+    money.estimated = false;
+  } else {
+    // Compatibility fallback for callers that do not have an environment/RPC.
+    const { data: acceptedSheet } = await db.from("activity_sheets").select("content, accepted_at").eq("booking_id", bookingId).maybeSingle();
+    const sheetUnit = Number(acceptedSheet?.content?.pricePerPersonEuros);
+    if (acceptedSheet?.accepted_at && Number.isFinite(sheetUnit) && sheetUnit > 0 && validPeople(booking.number_of_people)) {
+      money.unitCents = Math.round(sheetUnit * 100);
+      money.totalCents = money.unitCents * Number(booking.number_of_people);
+    } else if (money.totalCents == null && Number.isSafeInteger(current?.total_cents) && current.total_cents > 0) {
+      money.totalCents = current.total_cents;
+    }
+    if (money.totalCents != null) {
+      const percent = Math.min(100, Math.max(0, Number(booking.discount_percent) || 0));
+      const discount = Math.min(money.totalCents, percent > 0 ? Math.round(money.totalCents * percent / 100) : Math.max(0, Number(booking.discount_cents) || 0));
+      if (discount > 0) { money.grossCents = money.totalCents; money.discountCents = discount; money.discountPercent = percent > 0 ? percent : undefined; }
+      if (validPeople(booking.number_of_people) && event?.price_cents > 0 && money.grossCents == null) money.unitCents = event.price_cents;
+      money.totalCents = Math.max(0, money.totalCents - discount);
+    }
   }
   // Deposit-confirmation emails: show the activity total only when the official catalogue
   // price × people (minus discount) makes THIS payment exactly the official deposit.

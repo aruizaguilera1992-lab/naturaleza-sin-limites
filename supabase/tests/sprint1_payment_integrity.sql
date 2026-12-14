@@ -138,6 +138,21 @@ BEGIN
   SELECT state INTO link_state FROM public.activity_event_bookings WHERE booking_id = b2;
   ASSERT link_state = 'bloqueada', 'RPC económica cambió directamente las plazas';
 
+  -- The original agreed deposit total survives a later outing tariff change.
+  INSERT INTO public.activity_events(category, slug, title, starts_at, price_cents, status)
+  VALUES ('prueba', 'tarifa-original', 'Tarifa original sintética', now() + interval '30 days', 4500, 'publicada') RETURNING id INTO event_id;
+  INSERT INTO public.bookings(activity, contact, number_of_people, discount_percent, status)
+  VALUES ('Prueba sintética precio pactado', 'sin-contacto@example.invalid', '2', 10, 'pendiente_pago') RETURNING id INTO b;
+  INSERT INTO public.activity_event_bookings(event_id, booking_id, participants, state, hold_expires_at)
+  VALUES (event_id, b, 2, 'bloqueada', now() + interval '1 day');
+  INSERT INTO public.payment_requests(booking_id, amount_cents, total_cents, kind, concept, environment, status)
+  VALUES (b, 2700, 9000, 'senal', 'Señal original sintética', 'sandbox', 'pagado');
+  UPDATE public.activity_events SET price_cents = 6000 WHERE id = event_id;
+  SELECT public.booking_payment_summary(b, 'sandbox') INTO summary;
+  ASSERT summary->>'grossCents' = '9000' AND summary->>'discountCents' = '900'
+    AND summary->>'totalCents' = '8100' AND summary->>'priceSource' = 'senal'
+    AND summary->>'depositCents' = '2700', 'la tarifa posterior sobrescribió el total pactado o duplicó el descuento';
+
   -- Sandbox and live never share an accumulated total.
   INSERT INTO public.bookings(activity, contact, number_of_people, status)
   VALUES ('Prueba sintética entornos', 'sin-contacto@example.invalid', '1', 'contactada') RETURNING id INTO b2;

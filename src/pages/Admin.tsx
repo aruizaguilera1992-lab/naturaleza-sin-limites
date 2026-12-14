@@ -34,6 +34,17 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
 import { getStripeEnvironment } from "@/lib/stripe";
+import { BookingEconomics, EconomicStateBadge } from "@/components/admin/payments/BookingEconomics";
+import { PaymentLinkHistory } from "@/components/admin/payments/PaymentLinkHistory";
+import {
+  isPaymentLinkUsable,
+  paymentsForEnvironment,
+  suggestedDepositFromSummary,
+  type BookingPaymentSummary,
+  type PaymentEnvironment,
+  type PaymentRequest,
+  type RetirementReason,
+} from "@/lib/bookingPayments";
 import {
   Loader2,
   Mountain,
@@ -63,10 +74,8 @@ import {
   ACTIVITY_TZ,
   buildSlots,
   clampDiscountPercent,
-  computeFinance,
   findCoincidences,
   slotForBooking,
-  suggestedDepositCents,
   type Coincidence,
 } from "@/lib/adminBooking";
 import { DEPOSIT_RATE } from "@/lib/deposit";
@@ -188,23 +197,6 @@ function DiscountField({
   );
 }
 
-type PaymentRequest = {
-  id: string;
-  booking_id: string | null;
-  contact_id: string | null;
-  token: string;
-  amount_cents: number;
-  currency: string;
-  concept: string;
-  status: string;
-  paid_at: string | null;
-  payment_reference: string | null;
-  created_at: string;
-  kind?: string;
-  total_cents?: number | null;
-  last_error?: string | null;
-};
-
 const STAGE_LABEL: Record<string, string> = { nuevo: "Nuevo", contactado: "Contactado", propuesta: "Propuesta enviada", negociacion: "En negociación", ganado: "Ganado", perdido: "Perdido" };
 
 type Booking = {
@@ -271,9 +263,11 @@ type PaymentPanelProps = {
   depositConfirmation?: DepositConfirmationOption;
   /** Deposit (cents) from the economic summary; when confirming the activity the charge is exactly this amount. */
   lockedDepositCents?: number | null;
+  blockReasons: Record<string, string | null>;
+  automaticDepositAvailable?: boolean;
 };
 
-function PaymentPanel({ target, id, defaultConcept, defaultAmount, amountHint, payments, onCreated, depositConfirmation, lockedDepositCents }: PaymentPanelProps) {
+function PaymentPanel({ target, id, defaultConcept, defaultAmount, amountHint, payments, onCreated, depositConfirmation, lockedDepositCents, blockReasons, automaticDepositAvailable = true }: PaymentPanelProps) {
   const { toast } = useToast();
   const [amount, setAmount] = useState(defaultAmount ?? "");
   const [concept, setConcept] = useState(defaultConcept);
@@ -285,6 +279,26 @@ function PaymentPanel({ target, id, defaultConcept, defaultAmount, amountHint, p
   const [done, setDone] = useState<string | null>(null);
   /** Confirmación preparada para el teléfono cuando la reserva no tiene email. */
   const [wa, setWa] = useState<{ phone: string; message: string; url: string } | null>(null);
+
+  const retire = async (payment: PaymentRequest, reason: RetirementReason) => {
+    const { data, error } = await supabase.functions.invoke("create-payment-link", {
+      body: { action: "retire", paymentRequestId: payment.id, reason },
+    });
+    if (error || !data?.ok) {
+      let code = error?.message;
+      try { const ctx = await (error as { context?: Response })?.context?.json?.(); if (ctx?.error) code = ctx.error; } catch { /* keep generic */ }
+      const description = code === "payment_in_progress"
+        ? "Hay un pago en proceso o ya completado. No se ha retirado el enlace."
+        : code === "payment_status_unverified" || code === "checkout_review_required"
+          ? "No se puede verificar la sesión de pago. El enlace sigue intacto; inténtalo cuando el proveedor confirme su estado."
+          : "No se pudo retirar el enlace. No se ha cancelado ningún cobro histórico.";
+      toast({ title: "Retirada no realizada", description, variant: "destructive" });
+      return false;
+    }
+    toast({ title: data.alreadyRetired ? "El enlace ya estaba retirado" : "Enlace retirado", description: "El historial se conserva y la reserva no cambia." });
+    onCreated();
+    return true;
+  };
 
   const create = async (withEmail: boolean) => {
     setWa(null);
@@ -349,7 +363,7 @@ function PaymentPanel({ target, id, defaultConcept, defaultAmount, amountHint, p
     const title = withEmail ? (explicitDeposit ? "Reserva confirmada" : "Enlace enviado por email") : "Enlace de pago creado";
     const description = withEmail
       ? explicitDeposit
-        ? `El cliente ha recibido el correo de confirmación con el enlace para pagar la señal de ${euros}. La reserva ha pasado a «Pendiente de pago».`
+        ? `El cliente ha recibido el correo de confirmación con el enlace para pagar la señal de ${euros}. Crear o reenviar el enlace no degrada el estado de la reserva.`
         : `El cliente ha recibido por email el enlace para pagar ${euros}.`
       : `Enlace de ${euros} copiado al portapapeles.`;
     setDone(`Hecho: ${description}`);
@@ -406,59 +420,13 @@ function PaymentPanel({ target, id, defaultConcept, defaultAmount, amountHint, p
         </div>
       )}
 
-      {payments.length > 0 && (
-        <div className="mt-2 space-y-2">
-          {payments.map((p) => (
-            <div
-              key={p.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm"
-            >
-              <span className="flex items-center gap-2 text-foreground">
-                {p.status === "pagado" && <CheckCircle2 className="h-4 w-4 text-primary" />}
-                {formatAmount(p.amount_cents, p.currency)} · {p.concept}
-              </span>
-              <span className="flex items-center gap-2">
-                <Badge variant={p.status === "pagado" ? "default" : "outline"}>{p.status === "pagado" ? "Pagado" : p.status === "pendiente" ? "Sin pagar" : p.status}</Badge>
-                {p.status !== "pagado" && (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="gap-1"
-                      onClick={() => {
-                        navigator.clipboard.writeText(`${window.location.origin}/pago/${p.token}`);
-                        toast({ title: "Enlace copiado" });
-                      }}
-                    >
-                      <Copy className="h-3.5 w-3.5" /> Copiar enlace
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="gap-1"
-                      onClick={() => {
-                        const text = `¡Hola! Para confirmar tu plaza (${p.concept}) puedes pagar ${formatAmount(
-                          p.amount_cents,
-                          p.currency,
-                        )} de forma segura aquí:\n${window.location.origin}/pago/${p.token}\n\nGracias, Naturaleza Sin Límites`;
-                        navigator.clipboard.writeText(text);
-                        toast({ title: "Mensaje para WhatsApp copiado" });
-                      }}
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" /> Copiar para WhatsApp
-                    </Button>
-                  </>
-                )}
-              </span>
-              {p.status === "pagado" && p.last_error?.startsWith("plazas:") && (
-                <p role="alert" className="w-full rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-foreground">
-                  <strong>Pago recibido sin plaza confirmada.</strong> Revisa la disponibilidad y resuelve la incidencia antes de confirmar la actividad al cliente.
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      <PaymentLinkHistory
+        payments={payments}
+        blockReasons={blockReasons}
+        automaticDepositAvailable={automaticDepositAvailable}
+        onRetire={retire}
+        onCopied={(message) => toast({ title: message })}
+      />
 
       {locked ? (
         <p className="mt-2 text-xs text-muted-foreground">Se cobra la señal del resumen económico. Desmarca «Confirmar actividad» para otro importe.</p>
@@ -616,6 +584,9 @@ export default function Admin() {
   const [crmTick, setCrmTick] = useState(0);
   const onCrmSaved = () => { setCrmTick((t) => t + 1); loadData(); };
   const [payments, setPayments] = useState<PaymentRequest[]>([]);
+  const [paymentEnvironment, setPaymentEnvironment] = useState<PaymentEnvironment | null>(null);
+  const [paymentSummaries, setPaymentSummaries] = useState<Record<string, BookingPaymentSummary>>({});
+  const [paymentBlockReasons, setPaymentBlockReasons] = useState<Record<string, string | null>>({});
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [retrying, setRetrying] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>("overview");
@@ -624,7 +595,6 @@ export default function Admin() {
   const [sheetPrefill, setSheetPrefill] = useState<import("@/lib/activitySheets").SheetRequestPrefill | null>(null);
   const [sheetByBooking, setSheetByBooking] = useState<Record<string, string>>({});
   const [proposals, setProposals] = useState<PendingProposal[]>([]);
-  const [sheetPriceByBooking, setSheetPriceByBooking] = useState<Record<string, number>>({});
   const [editorialOpened, setEditorialOpened] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -640,6 +610,10 @@ export default function Admin() {
   >({});
 
   const loadData = useCallback(async () => {
+    let environment: PaymentEnvironment | null = null;
+    try { environment = getStripeEnvironment(); } catch { /* el panel puede consultar reservas sin configurar cobros */ }
+    setPaymentEnvironment(environment);
+
     const [b, c, p, n] = await Promise.all([
       supabase.from("bookings").select("*").order("created_at", { ascending: false }),
       supabase.from("contact_submissions").select("*").order("created_at", { ascending: false }),
@@ -650,26 +624,41 @@ export default function Admin() {
         .order("created_at", { ascending: false })
         .limit(100),
     ]);
-    setLoadError(!!(b.error || c.error || p.error || n.error));
+    let failed = !!(b.error || c.error || p.error || n.error);
+    const paymentRows = (p.data ?? []) as PaymentRequest[];
+    const bookingRows = (b.data ?? []) as Booking[];
     if (b.data) {
       // Older paid bookings may still say confirmed despite an unresolved seat error.
-      const incidentIds = new Set((p.data ?? []).filter(row => row.status === "pagado" && row.last_error?.startsWith("plazas:")).map(row => row.booking_id));
-      setBookings((b.data as Booking[]).map(row => row.status === "confirmada" && incidentIds.has(row.id)
+      const incidentIds = new Set(paymentRows.filter(row => row.environment === environment && row.status === "pagado" && row.last_error?.startsWith("plazas:")).map(row => row.booking_id));
+      setBookings(bookingRows.map(row => row.status === "confirmada" && incidentIds.has(row.id)
         ? { ...row, status: "incidencia_plazas" } : row));
     }
     if (c.data) setContacts(c.data as Contact[]);
+    if (p.data) setPayments(paymentRows);
+    if (n.data) setNotifications(n.data as NotificationRow[]);
+
+    if (environment) {
+      const pending = paymentRows.filter((row) => row.environment === environment && row.status === "pendiente");
+      const [summaryResults, reasonResults] = await Promise.all([
+        Promise.all(bookingRows.map(async (row) => ({ id: row.id, result: await supabase.rpc("booking_payment_summary", { _booking_id: row.id, _environment: environment }) }))),
+        Promise.all(pending.map(async (row) => ({ id: row.id, result: await supabase.rpc("payment_request_block_reason", { _payment_request_id: row.id }) }))),
+      ]);
+      failed ||= summaryResults.some((row) => row.result.error || !row.result.data) || reasonResults.some((row) => row.result.error);
+      setPaymentSummaries(Object.fromEntries(summaryResults.filter((row) => row.result.data).map((row) => [row.id, row.result.data as BookingPaymentSummary])));
+      setPaymentBlockReasons(Object.fromEntries(reasonResults.filter((row) => !row.result.error).map((row) => [row.id, row.result.data as string | null])));
+    } else {
+      setPaymentSummaries({});
+      setPaymentBlockReasons({});
+    }
+
     // Enlace reserva → ficha de origen; opcional, nunca bloquea la carga del panel.
     try {
       const sh = await supabase.from("activity_sheets").select("id, booking_id, content, status, accepted_at, contact_id, sent_at, view_count, expires_at");
       setProposals(pendingProposals((sh?.data ?? []) as unknown as Parameters<typeof pendingProposals>[0]));
-      const linked = ((sh?.data ?? []) as { id: string; booking_id: string | null; content: { pricePerPersonEuros?: number | null } | null }[]).filter((r) => r.booking_id);
+      const linked = ((sh?.data ?? []) as { id: string; booking_id: string | null }[]).filter((r) => r.booking_id);
       setSheetByBooking(Object.fromEntries(linked.map((r) => [r.booking_id as string, r.id])));
-      // Precio por persona confirmado en la ficha: la reserva aceptada hereda su resumen económico.
-      setSheetPriceByBooking(Object.fromEntries(linked.filter((r) => (r.content?.pricePerPersonEuros ?? 0) > 0).map((r) => [r.booking_id as string, Math.round((r.content!.pricePerPersonEuros as number) * 100)])));
     } catch { /* sin enlace de origen */ }
-    if (p.data) setPayments(p.data as PaymentRequest[]);
-    if (n.data) setNotifications(n.data as NotificationRow[]);
-    const ids = [...new Set((b.data ?? []).map((r) => r.event_id).filter(Boolean))] as string[];
+    const ids = [...new Set(bookingRows.map((r) => r.event_id).filter(Boolean))] as string[];
     const cols = "id, title, starts_at, ends_at, status, guide_name, price_cents";
     const since = new Date(Date.now() - 2 * 86400000).toISOString();
     const [linked, upcoming] = await Promise.all([
@@ -679,6 +668,7 @@ export default function Admin() {
     setEventsById(
       Object.fromEntries([...(linked.data ?? []), ...(upcoming.data ?? [])].map((e) => [e.id, e as EventRow])),
     );
+    setLoadError(failed);
   }, []);
 
   const refresh = async () => {
@@ -764,6 +754,7 @@ export default function Admin() {
       setContacts((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
     }
     toast({ title: "Estado actualizado" });
+    await loadData();
   };
 
   const updateDiscount = async (id: string, raw: string) => {
@@ -781,6 +772,7 @@ export default function Admin() {
     }
     setBookings((prev) => prev.map((r) => (r.id === id ? { ...r, discount_percent, discount_cents: 0 } : r)));
     toast({ title: discount_percent > 0 ? `Descuento del ${discount_percent} % aplicado` : "Descuento eliminado" });
+    await loadData();
   };
 
   const updateNotes = async (
@@ -838,7 +830,8 @@ export default function Admin() {
 
   const pendingNotifications = notifications.filter((n) => n.status !== "enviado").length;
   const newBookings = bookings.filter((b) => b.status === "nueva").length;
-  const pendingPayBookings = bookings.filter((b) => b.status === "pendiente_pago").length;
+  const partialPayBookings = bookings.filter((b) => paymentSummaries[b.id]?.economicState === "parcial").length;
+  const economicReviews = bookings.filter((b) => paymentSummaries[b.id]?.reviewRequired).length;
   const seatIncidents = bookings.filter((b) => b.status === "incidencia_plazas").length;
   const attentionBookings = bookings.filter(b => ["nueva", "pendiente_pago", "incidencia_plazas"].includes(b.status))
     .sort((a, b) => Number(b.status === "incidencia_plazas") - Number(a.status === "incidencia_plazas"));
@@ -846,10 +839,15 @@ export default function Admin() {
   const monthStart = new Date();
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
-  const paidThisMonth = payments
-    .filter((p) => p.status === "pagado" && p.paid_at && new Date(p.paid_at) >= monthStart)
+  const activePayments = paymentsForEnvironment(payments, paymentEnvironment);
+  const paidThisMonth = activePayments
+    .filter((p) => p.status === "pagado" && p.currency.toLowerCase() === "eur" && p.paid_at && new Date(p.paid_at) >= monthStart)
     .reduce((sum, p) => sum + p.amount_cents, 0);
-  const pendingLinks = payments.filter((p) => p.status === "pendiente").length;
+  const pendingLinks = activePayments.filter((p) => {
+    const booking = p.booking_id ? bookings.find((b) => b.id === p.booking_id) : null;
+    return Object.prototype.hasOwnProperty.call(paymentBlockReasons, p.id) &&
+      isPaymentLinkUsable(p, paymentBlockReasons[p.id], p.kind !== "senal" || Boolean(booking?.event_id));
+  }).length;
 
   const agendaC = agendaCounts(contacts as unknown as AgendaContact[]);
   const agendaUrgent = agendaC.vencido + agendaC.hoy;
@@ -1030,22 +1028,9 @@ export default function Admin() {
   const bookingDetail = selectedBooking && (() => {
     const b = selectedBooking;
     const ev = b.event_id ? eventsById[b.event_id] : undefined;
-    const fin = computeFinance({
-      bookingId: b.id,
-      participantsRaw: b.number_of_people,
-      activity: b.activity,
-      eventPriceCents: ev?.price_cents ?? sheetPriceByBooking[b.id] ?? null,
-      payments,
-      discountCents: b.discount_cents ?? 0,
-      discountPercent: b.discount_percent ?? 0,
-    });
+    const fin = paymentSummaries[b.id] ?? null;
+    const own = activePayments.filter((p) => p.booking_id === b.id);
     const pct = Math.round(DEPOSIT_RATE * 100);
-    const row = (label: string, value: React.ReactNode, strong = false) => (
-      <div className="flex justify-between gap-4">
-        <dt className="text-muted-foreground">{label}</dt>
-        <dd className={strong ? "font-heading font-bold text-foreground" : "text-foreground"}>{value}</dd>
-      </div>
-    );
     return (
       <section
         aria-label={`Detalle de la reserva de ${b.name || b.contact}`}
@@ -1096,60 +1081,25 @@ export default function Admin() {
           )}
         </section>
 
-        <section aria-labelledby="fin-title" className="mt-4 rounded-xl border border-border bg-background/60 p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 id="fin-title" className="font-heading font-semibold text-foreground">Resumen económico</h3>
-            {fin.estimated && (
-              <span className="rounded-full border border-primary/50 px-2 py-0.5 text-xs text-primary">Estimado con tarifa actual · pendiente de confirmar</span>
-            )}
-            {fin.source === "senal" && <span className="text-xs text-muted-foreground">Importes pactados en la reserva</span>}
-            {fin.source === "salida" && <span className="text-xs text-muted-foreground">Precio de la salida</span>}
-          </div>
-          {fin.totalCents === null ? (
-            <p className="text-sm text-foreground">
-              Precio a confirmar{!fin.participants ? " (faltan participantes)" : ""}.
-              {fin.paidCents > 0 && <> Pagado: <strong>{formatAmount(fin.paidCents)}</strong>.</>}
-            </p>
-          ) : (
-            <dl className="space-y-1.5 text-sm">
-              {fin.unitCents !== null && fin.participants
-                ? row("Tarifa", `${formatAmount(fin.unitCents)} × ${fin.participants} pers.`)
-                : null}
-              {row("Total actividad", formatAmount(fin.totalCents), fin.discountCents === 0)}
-              {fin.discountCents > 0 &&
-                row(
-                  `Descuento${fin.discountPercent > 0 ? ` (${fin.discountPercent} %)` : ""}`,
-                  `− ${formatAmount(fin.discountCents)}`,
-                )}
-              {fin.discountCents > 0 && row("Total con descuento", formatAmount(fin.netTotalCents ?? 0), true)}
-              {row(`Señal (${pct} %, incluida en el total)`, fin.depositCents !== null ? formatAmount(fin.depositCents) : "—")}
-              {row("Pagado", formatAmount(fin.paidCents))}
-              <div className="border-t border-border pt-1.5">{row("Saldo pendiente", formatAmount(fin.balanceCents ?? 0), true)}</div>
-            </dl>
-          )}
+        <section aria-label="Resumen económico de la reserva" className="mt-4 rounded-xl border border-border bg-background/60 p-4">
+          <BookingEconomics summary={fin} />
           <DiscountField
             key={`disc-${b.id}`}
             id={b.id}
             value={b.discount_percent}
-            totalCents={fin.totalCents}
+            totalCents={fin?.grossCents ?? null}
             onSave={(p) => updateDiscount(b.id, p)}
           />
           {(() => {
-            const own = payments.filter((p) => p.booking_id === b.id);
-            const sug = suggestedDepositCents(fin);
+            const sug = suggestedDepositFromSummary(fin, own, paymentBlockReasons);
             const base = depositConfirmationOption(b, own, sug !== null);
-            const noDeposit = fin.depositCents === null || fin.depositCents < 50;
-            const depositConfirmation =
-              base.available && noDeposit && !fin.depositPaid
-                ? {
-                    available: false,
-                    preselected: false,
-                    reason:
-                      fin.totalCents === null
-                        ? "falta el precio o los participantes en el resumen económico."
-                        : "con el descuento actual la señal es inferior a 0,50 €; revisa el descuento.",
-                  }
+            const depositConfirmation = !fin?.priceReliable
+              ? { available: false, preselected: false, reason: "Precio a confirmar: no se puede crear una señal automática." }
+              : fin.paidCents > 0
+                ? { available: false, preselected: false, reason: "Ya hay un pago acumulado: un cobro adicional no vuelve a confirmar la actividad." }
                 : base;
+            const signalPaid = own.some((p) => p.kind === "senal" && p.status === "pagado");
+            const signalPending = own.some((p) => p.kind === "senal" && isPaymentLinkUsable(p, paymentBlockReasons[p.id], Boolean(b.event_id)));
             return (
               <PaymentPanel
                 key={`pay-${b.id}-d${b.discount_percent ?? 0}-p${b.number_of_people ?? ""}-${b.activity}`}
@@ -1157,18 +1107,20 @@ export default function Admin() {
                 id={b.id}
                 {...(sug === null
                   ? {
-                      defaultConcept: `Reserva ${b.activity}`,
-                      amountHint: fin.depositPaid ? "La señal ya está pagada: no se propone otra." : fin.depositPending ? "Ya hay una señal pendiente de pago." : undefined,
+                      defaultConcept: `Pago ${b.activity}`,
+                      amountHint: signalPaid ? "La señal original ya está pagada; los siguientes cobros se muestran como pagos adicionales." : signalPending ? "Ya hay una señal vigente pendiente de pago." : undefined,
                     }
                   : {
-                      defaultConcept: `Señal ${pct}% · ${b.activity} · ${fin.participants} pax`,
+                      defaultConcept: `Señal ${pct}% · ${b.activity} · ${fin?.participants ?? b.number_of_people} pax`,
                       defaultAmount: (sug / 100).toFixed(2).replace(".", ","),
-                      amountHint: `Importe propuesto: señal del ${pct} % del resumen.`,
+                      amountHint: `Importe propuesto: señal del ${pct} % del total neto.`,
                     })}
                 payments={own}
+                blockReasons={paymentBlockReasons}
+                automaticDepositAvailable={Boolean(b.event_id)}
                 depositConfirmation={depositConfirmation}
                 lockedDepositCents={sug}
-                onCreated={(msg) => { if (msg) setActionDone(msg); loadData(); }}
+                onCreated={(msg) => { if (msg) setActionDone(msg); void loadData(); }}
               />
             );
           })()}
@@ -1218,7 +1170,7 @@ export default function Admin() {
           );
         })()}
         {!b.event_id &&
-          payments.some((p) => p.booking_id === b.id && p.kind === "senal" && p.status === "pendiente") && (
+          own.some((p) => p.kind === "senal" && p.status === "pendiente") && (
             <p role="note" className="mt-4 flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
               Señal antigua sin salida concreta: no se puede pagar online. Revisa la disponibilidad y, si procede, envía un enlace de pago manual abajo.
@@ -1231,7 +1183,7 @@ export default function Admin() {
           </div>
         )}
         <BookingEditForm key={`edit-${b.id}-${b.updated_at ?? ""}`} booking={b} contacts={contacts.map((c) => ({ id: c.id, nombre: c.nombre, email: c.email ?? null, phone: c.phone ?? null }))} onSaved={(patch) => setBookings((prev) => prev.map((r) => (r.id === b.id ? { ...r, ...patch } : r)))} />
-        {!b.event_id && b.status !== "confirmada" && b.status !== "cancelada" && !b.paid_amount_cents && (
+        {!b.event_id && b.status !== "confirmada" && b.status !== "cancelada" && (fin?.paidCents ?? 0) === 0 && (
           <section aria-labelledby="no-deposit-title" className="mt-6 rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm">
             <h3 id="no-deposit-title" className="font-heading font-semibold text-foreground">Actividad privada · reservar sin señal</h3>
             <p className="mt-1 text-muted-foreground">Confirma la reserva sin cobrar señal. El pago completo queda pendiente para el día de la actividad y podrás enviar el dossier.</p>
@@ -1315,7 +1267,8 @@ export default function Admin() {
               <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
                 {[
                   { label: "Reservas nuevas", value: newBookings, go: "bookings" as AdminTab, filter: "nueva" },
-                  { label: "Pendientes de pago", value: pendingPayBookings, go: "bookings" as AdminTab, filter: "pendiente_pago" },
+                  { label: "Pagos parciales", value: partialPayBookings, go: "bookings" as AdminTab },
+                  { label: "Revisión económica", value: economicReviews, go: "bookings" as AdminTab },
                   { label: "Incidencias de plazas", value: seatIncidents, go: "bookings" as AdminTab, filter: "incidencia_plazas" },
                   { label: "Contactos nuevos", value: newContacts, go: "contacts" as AdminTab, filter: "nueva" },
                   { label: "Avisos con fallo", value: pendingNotifications, go: "notifications" as AdminTab },
@@ -1367,7 +1320,10 @@ export default function Admin() {
                                 {b.name || b.contact} · {bookingDate(b)}
                               </span>
                             </span>
-                            <StatusBadge status={b.status} />
+                            <span className="flex flex-col items-end gap-1">
+                              <StatusBadge status={b.status} />
+                              <EconomicStateBadge summary={paymentSummaries[b.id] ?? null} />
+                            </span>
                             <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                           </button>
                         </li>
@@ -1414,6 +1370,7 @@ export default function Admin() {
                           {bookingDate(b)}
                           {b.number_of_people ? ` · ${b.number_of_people} pers.` : ""}
                         </span>
+                        <BookingEconomics summary={paymentSummaries[b.id] ?? null} compact />
                       </button>
                     </li>
                   ))}
@@ -1545,7 +1502,7 @@ export default function Admin() {
                 </>}
                 reservas={<>
                     <div><p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">Estado de reserva/pago (independiente de la etapa comercial)</p><StatusSelect table="contact_submissions" id={c.id} value={c.status} /></div>
-                    <RelatedBookings contact={c} bookings={bookings}
+                    <RelatedBookings contact={c} bookings={bookings} summaries={paymentSummaries}
                       onOpen={(id) => { setTab("bookings"); setSearch(""); setStatusFilter("all"); setSelectedId(id); }}
                       onLink={async (id) => {
                         const { error } = await supabase.rpc("admin_link_booking_contact", { _booking: id, _contact: c.id });
@@ -1557,8 +1514,9 @@ export default function Admin() {
                       target="contact"
                       id={c.id}
                       defaultConcept={`Reserva ${c.interes}`}
-                      payments={payments.filter((p) => p.contact_id === c.id || (!!p.booking_id && bookings.some((b) => b.id === p.booking_id && b.contact_id === c.id)))}
-                      onCreated={(msg) => { if (msg) setActionDone(msg); loadData(); }}
+                      payments={activePayments.filter((p) => p.contact_id === c.id || (!!p.booking_id && bookings.some((b) => b.id === p.booking_id && b.contact_id === c.id)))}
+                      blockReasons={paymentBlockReasons}
+                      onCreated={(msg) => { if (msg) setActionDone(msg); void loadData(); }}
                     />
                 </>}
                 notas={<NotesField key={c.id} id={c.id} value={c.admin_notes} onSave={(n) => updateNotes("contact_submissions", c.id, n)} />}

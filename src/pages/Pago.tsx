@@ -27,8 +27,12 @@ type Payment = {
   kind: "senal" | "manual";
   totalCents: number | null;
   paidCents?: number;
+  balanceCents?: number | null;
   unitCents?: number | null;
   discountCents?: number | null;
+  economicState?: "sin_pago" | "parcial" | "liquidada" | "revisar" | null;
+  priceReliable?: boolean;
+  reviewRequired?: boolean;
   environment: string;
   sessionState: "procesando" | "confirmando" | null;
   bookingState: "confirmada" | "fecha_pendiente" | "en_revision" | null;
@@ -68,6 +72,10 @@ const POLL_LIMIT_MS = 45000;
 const DESIGN_PAYMENT: Payment = {
   kind: "senal",
   totalCents: 18000,
+  paidCents: 0,
+  balanceCents: 18000,
+  priceReliable: true,
+  reviewRequired: false,
   environment: "sandbox",
   sessionState: null,
   bookingState: null,
@@ -104,7 +112,7 @@ export default function Pago() {
   const justReturned = !!searchParams.get("session_id") || (isDesignDemo && designState === "processing");
 
   const demoPayment = designState === "paid"
-    ? { ...DESIGN_PAYMENT, status: "pagado", bookingState: "confirmada" as const }
+    ? { ...DESIGN_PAYMENT, status: "pagado", bookingState: "confirmada" as const, paidCents: 5400, balanceCents: 12600 }
     : designState === "expired"
       ? { ...DESIGN_PAYMENT, status: "caducado" }
       : designState === "processing"
@@ -295,6 +303,8 @@ export default function Pago() {
     const ok = <CheckCircle2 className="h-10 w-10 text-primary" />;
     const paid = payment.paidCents ?? payment.amountCents;
     const confirmed = payment.bookingState === "confirmada";
+    const reliableTotal = payment.priceReliable !== false && payment.totalCents !== null;
+    const balance = payment.balanceCents ?? (reliableTotal ? payment.totalCents! - paid : null);
     return wrapper(<div className="space-y-5">
       <div className="flex items-center gap-3">{ok}<h1 className="font-heading text-3xl font-bold text-foreground">{confirmed ? "Tu actividad está confirmada" : "Pago recibido"}</h1></div>
       <p className="font-heading text-xl text-foreground">{payment.activity}</p>
@@ -304,10 +314,11 @@ export default function Pago() {
       <dl className="space-y-3 border-y border-border py-5 text-foreground">
         {payment.unitCents != null && payment.people && <div className="flex justify-between gap-4"><dt>{payment.people} × {formatAmount(payment.unitCents, payment.currency)} por persona</dt><dd>{formatAmount(payment.unitCents * Number(payment.people), payment.currency)}</dd></div>}
         {!!payment.discountCents && <div className="flex justify-between gap-4"><dt>Descuento</dt><dd>− {formatAmount(payment.discountCents, payment.currency)}</dd></div>}
-        <div className="flex justify-between gap-4 font-bold"><dt>Precio total</dt><dd>{payment.totalCents != null ? formatAmount(payment.totalCents, payment.currency) : "No disponible"}</dd></div>
-        <div className="flex justify-between gap-4"><dt>Importe pagado</dt><dd>{formatAmount(paid, payment.currency)}</dd></div>
-        <div className="flex justify-between gap-4 font-bold text-primary"><dt>Importe por pagar</dt><dd>{payment.totalCents != null ? formatAmount(Math.max(0, payment.totalCents - paid), payment.currency) : "No disponible"}</dd></div>
+        <div className="flex justify-between gap-4 font-bold"><dt>Total neto</dt><dd>{reliableTotal ? formatAmount(payment.totalCents!, payment.currency) : "Precio a confirmar"}</dd></div>
+        <div className="flex justify-between gap-4"><dt>Pagado acumulado</dt><dd>{formatAmount(paid, payment.currency)}</dd></div>
+        <div className="flex justify-between gap-4 font-bold text-primary"><dt>Saldo pendiente</dt><dd>{balance !== null && balance >= 0 ? formatAmount(balance, payment.currency) : reliableTotal ? "En revisión" : "Precio a confirmar"}</dd></div>
       </dl>
+      {payment.reviewRequired && <p className="rounded-lg border border-primary/40 bg-primary/10 p-4 text-sm text-foreground">Estamos revisando los importes de tu reserva. No necesitas realizar otro pago; te contactaremos si hace falta.</p>}
       {confirmed && <><p className="text-foreground">¡Felicidades por contratar Naturaleza Sin Límites! Tu próxima aventura ya tiene fecha.</p><div className="rounded-lg border border-primary/50 bg-primary/10 p-4"><p className="font-heading text-sm font-bold uppercase tracking-wide text-primary">Pasos a seguir</p><p className="mt-1 text-sm text-foreground">Te enviaremos por email o WhatsApp tu dossier: horario, qué necesitas, normas y el registro para el seguro.</p></div></>}
       <Button asChild variant="outline" className="w-full"><Link to="/newsletter">Suscribirme a la newsletter</Link></Button>
       <p className="text-sm text-muted-foreground">Suscripción opcional, con consentimiento separado y confirmación por correo.</p>
@@ -359,8 +370,12 @@ export default function Pago() {
   const date = formatDate(payment.date);
   const matchedProfile = getVerifiedActivityProfile(payment.activity);
   const payLabel = isDeposit ? `Pagar señal de ${amount}` : `Pagar ${amount}`;
-  const balance = isDeposit && payment.totalCents !== null && payment.totalCents >= payment.amountCents
-    ? payment.totalCents - payment.amountCents : null;
+  const reliableTotal = payment.priceReliable !== false && payment.totalCents !== null;
+  const paidCents = payment.paidCents ?? 0;
+  const currentBalance = payment.balanceCents ?? (reliableTotal ? payment.totalCents! - paidCents : null);
+  const balanceAfterPayment = currentBalance !== null && currentBalance >= payment.amountCents
+    ? currentBalance - payment.amountCents
+    : null;
 
   return wrapper(
     <>
@@ -393,15 +408,22 @@ export default function Pago() {
               <dt>Señal — 30 % del total</dt><dd className="font-semibold text-foreground">{amount}</dd>
             </div>
           )}
-          {isDeposit && payment.totalCents !== null && (
-            <div className="flex justify-between gap-4 text-muted-foreground">
-              <dt>Precio total</dt><dd>{formatAmount(payment.totalCents, payment.currency)}</dd>
-            </div>
+          {reliableTotal ? (
+            <>
+              <div className="flex justify-between gap-4 text-muted-foreground">
+                <dt>Total neto</dt><dd>{formatAmount(payment.totalCents!, payment.currency)}</dd>
+              </div>
+              <div className="flex justify-between gap-4 text-muted-foreground">
+                <dt>Pagado acumulado</dt><dd>{formatAmount(paidCents, payment.currency)}</dd>
+              </div>
+            </>
+          ) : (
+            <div className="flex justify-between gap-4 text-muted-foreground"><dt>Total de la actividad</dt><dd>Precio a confirmar</dd></div>
           )}
-          {balance !== null && (
+          {balanceAfterPayment !== null && (
             <div className="flex justify-between gap-4 text-muted-foreground">
-              <dt>Saldo el día de la actividad</dt>
-              <dd>{formatAmount(balance, payment.currency)}</dd>
+              <dt>Saldo después de este pago</dt>
+              <dd>{formatAmount(balanceAfterPayment, payment.currency)}</dd>
             </div>
           )}
         </dl>

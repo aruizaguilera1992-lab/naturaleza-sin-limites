@@ -1,12 +1,13 @@
 # Roadmap
 
 ## Sprint 1 · Saldos, estados y enlaces de cobro (14/12/2026)
-- [ ] Unificar también en admin (Reservas, Inscritos, Contactos y resumen) el cálculo ya aplicado en servidor, get-payment y los correos de estos flujos; la interfaz se revisa en el paso siguiente.
+- [x] Unificar también en admin (Reservas, Inscritos, Contactos y resumen) el cálculo del servidor, get-payment y correos; neto, acumulado y saldo por entorno, con estado económico independiente.
 - [x] Acumular pagos por reserva y entorno sin sobrescribir ni mezclar entornos; separar estado económico y reserva, conservar canceladas/incidencias y evitar plazas o dossier repetidos en saldos.
 - [x] Crear/reutilizar enlaces con bloqueo transaccional; validar antes de Checkout, bloquear obsoletos y permitir retirada administrativa solo con sesión verificada, conservando historial y señales automáticas.
 - [x] Pasar 76 pruebas locales con mocks y SQL desechable: 90/27/63, privada 81, 270 con 10 % y 162 pagados, enlace 72,90 obsoleto, caducidad, doble clic, webhook duplicado, cancelación, precio desconocido, entornos y plazas.
 - [x] Comprobar tipos y compilación; cero filas sintéticas restantes, sin publicar, fusionar, cobrar, enviar mensajes ni tocar datos históricos.
-- [ ] Revisar y conectar la interfaz admin móvil con motivos de obsolescencia, saldos y confirmación de retirada.
+- [x] Conectar la interfaz admin móvil con motivos de obsolescencia, saldos, bloqueo de copia/reenvío y confirmación de retirada; el total de la señal original prevalece sobre cambios posteriores de tarifa y los pagos adicionales no repiten confirmaciones.
+- [x] Verificar en móvil Reservas, Contactos, Inscritos y enlaces públicos con ejemplos aislados (81 € netos, 54 € pagados, 27 € de saldo; privada 81 € sin señal; precio desconocido), sin cargos ni mensajes. 31 pruebas específicas y 66 de backend/correos en verde; una prueba ajena de mapas permanece fallando en archivos intactos.
 - Límites de este sprint: sin QR, nuevo cobro final, registro de efectivo/Bizum ni fidelización.
 
 ## Dossier global por salida pública (09/12/2026)

@@ -181,8 +181,8 @@ export function renderBookingEmail(d: BookingEmailData): RenderedEmail {
 }
 
 /** Only a persisted official-rate deposit proves the agreed total; never infer it from a manual amount. */
-export function reliableEmailMoney(payments: { kind?: string; amount_cents: number; total_cents?: number | null; status: string }[], payment: { amount_cents: number; currency?: string }, officialRate: number, eventUnitCents?: number | null, people?: number): EmailMoney {
-  const deposit = payments.find(p => p.kind === "senal" && p.status !== "cancelado" && validCents(p.total_cents) && p.total_cents > 0 && p.amount_cents === Math.round(p.total_cents * officialRate));
+export function reliableEmailMoney(payments: { kind?: string; amount_cents: number; total_cents?: number | null; status: string; retired_at?: string | null }[], payment: { amount_cents: number; currency?: string }, officialRate: number, eventUnitCents?: number | null, people?: number): EmailMoney {
+  const deposit = payments.find(p => p.kind === "senal" && ["pendiente", "pagado"].includes(p.status) && !p.retired_at && validCents(p.total_cents) && p.total_cents > 0 && p.amount_cents === Math.round(p.total_cents * officialRate));
   const totalCents = deposit?.total_cents ?? (validCents(eventUnitCents) && eventUnitCents > 0 && Number.isInteger(people) && Number(people) > 0 ? eventUnitCents * Number(people) : null);
   return { totalCents, depositCents: deposit?.amount_cents, paymentCents: payment.amount_cents, paidCents: payments.filter(p => p.status === "pagado").reduce((sum,p) => sum + p.amount_cents, 0), currency: payment.currency };
 }

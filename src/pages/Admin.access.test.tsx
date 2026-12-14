@@ -3,9 +3,10 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import Admin from "./Admin";
-const api = vi.hoisted(() => ({ getUser: vi.fn(), getSession: vi.fn(), from: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: api.from, auth: { getUser: api.getUser, getSession: api.getSession, signOut: vi.fn(), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }) } } }));
-beforeEach(() => { vi.resetAllMocks(); });
+const api = vi.hoisted(() => ({ getUser: vi.fn(), getSession: vi.fn(), from: vi.fn(), rpc: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: api.from, rpc: api.rpc, auth: { getUser: api.getUser, getSession: api.getSession, signOut: vi.fn(), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }) } } }));
+vi.mock("@/lib/stripe", () => ({ getStripeEnvironment: () => "sandbox" }));
+beforeEach(() => { vi.resetAllMocks(); api.rpc.mockResolvedValue({ data: null, error: null }); });
 afterEach(cleanup);
 function mount() { render(<HelmetProvider><MemoryRouter><Admin /></MemoryRouter></HelmetProvider>); }
 it("signed-out admin offers login with retained admin destination", async () => {
@@ -36,7 +37,7 @@ it("legacy confirmed booking with paid seat error is actionable, filtered and ne
       : table === "bookings" ? [{ id: "booking-fixture", activity: "LOCAL INCIDENT", name: "Persona ficticia", contact: "fixture@example.test",
         status: "confirmada", created_at: "2026-10-16T10:00:00Z", event_id: null, number_of_people: "2" }]
       : table === "payment_requests" ? [{ id: "payment-fixture", booking_id: "booking-fixture", status: "pagado", last_error: "plazas: sin_plazas",
-        amount_cents: 2100, currency: "eur", concept: "LOCAL INCIDENT", created_at: "2026-10-16T10:00:00Z" }]
+        amount_cents: 2100, currency: "eur", concept: "LOCAL INCIDENT", created_at: "2026-10-16T10:00:00Z", environment: "sandbox" }]
       : [];
     const query = { select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return this; }, gte() { return this; },
       then(resolve: (value: unknown) => unknown) { return Promise.resolve({ data, error: null }).then(resolve); } };

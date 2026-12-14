@@ -84,6 +84,34 @@ Deno.test("deposit email invoice: Guadalmina booking stored as 'Categoría · No
     if (!mail.text.replace(/\u00a0/g, " ").includes(s)) throw new Error("missing " + s + "\n" + mail.text);
 });
 
+Deno.test("additional partial payment does not repeat private date confirmation", async () => {
+  const rows = [
+    { id: "p1", kind: "manual", amount_cents: 2700, total_cents: 9000, status: "pagado" },
+    { id: "p2", kind: "manual", amount_cents: 100, total_cents: null, status: "pendiente" },
+  ];
+  const ctx = await readBookingEmailContext(fakeDb({ rows, status: "confirmada" }), "b1", { id: "p2", amount_cents: 100 }, true);
+  assertEquals(ctx.bookingDateConfirmed, false);
+  const mail = renderBookingEmail({ ...ctx, activity: "Ejemplo", variant: "receipt", state: "pago_recibido" });
+  assertEquals(mail.subject, "Pago recibido · Ejemplo");
+  assert(!mail.text.includes("¡Felicidades"));
+});
+
+Deno.test("server summary keeps original deposit over changed event tariff and applies discount once", async () => {
+  const base = fakeDb({ discount: 10, event: { starts_at: "2027-05-18T07:00:00Z", price_cents: 6000 } as any, rows: [{ id: "p1", kind: "senal", total_cents: 9000, amount_cents: 2700, status: "pendiente" }] });
+  const db = {
+    ...base,
+    rpc: async (name: string) => ({ data: name === "booking_payment_summary" ? {
+      priceReliable: true, grossCents: 9000, totalCents: 8100, discountCents: 900,
+      discountPercent: 10, unitCents: null, depositCents: 2700,
+    } : null, error: null }),
+  };
+  const ctx = await readBookingEmailContext(db, "b1", { ...payment, amount_cents: 2700, environment: "sandbox" }, true);
+  assertEquals(ctx.money?.grossCents, 9000);
+  assertEquals(ctx.money?.totalCents, 8100);
+  assertEquals(ctx.money?.discountCents, 900);
+  assertEquals(ctx.money?.unitCents, null);
+});
+
 Deno.test("paid private booking confirms date and uses accepted proposal for any partial amount", async () => {
   const tables: Record<string, any> = {
     bookings: { activity: "Barranco de Jorox", preferred_date: "2026-11-21", number_of_people: "2", status: "pendiente", discount_percent: 0, discount_cents: 0 },

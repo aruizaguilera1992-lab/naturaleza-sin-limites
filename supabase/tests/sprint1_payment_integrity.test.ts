@@ -60,6 +60,7 @@ Deno.test("sprint 1: balances, obsolete links, idempotency and protected booking
     `);
     await db.exec(await Deno.readTextFile("drizzle/migrations/0050_sprint1_booking_payment_integrity.sql"));
     await db.exec(await Deno.readTextFile("drizzle/migrations/0051_sprint1_payment_summary_and_dossier_guard.sql"));
+    await db.exec(await Deno.readTextFile("drizzle/migrations/0052_sprint1_original_deposit_price_precedence.sql"));
     await db.exec("CREATE TRIGGER payment_requests_paid AFTER UPDATE OF status ON public.payment_requests FOR EACH ROW EXECUTE FUNCTION public.trg_payment_paid();");
     await db.exec(await Deno.readTextFile("supabase/tests/sprint1_payment_integrity.sql"));
   } finally {
