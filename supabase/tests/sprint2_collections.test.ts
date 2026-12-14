@@ -1,6 +1,6 @@
 import { PGlite } from "npm:@electric-sql/pglite@0.3.14";
 import { assertEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
-Deno.test("sprint 2: final collections, external partials, locks, environments and admin permissions", async () => {
+for (const legacyMinimum of [true, false]) Deno.test(`sprint 2: final collections, external partials, locks, environments and admin permissions (legacy minimum: ${legacyMinimum})`, async () => {
   const db = new PGlite();
   try {
     await db.exec(`
@@ -57,7 +57,8 @@ Deno.test("sprint 2: final collections, external partials, locks, environments a
       );
     `);
 
-    for (const file of ['0050_sprint1_booking_payment_integrity','0051_sprint1_payment_summary_and_dossier_guard','0052_sprint1_original_deposit_price_precedence','0053_sprint2_final_collections','0054_sprint2_verified_retirement_lock','0055_sprint2_collection_evidence_protection']) await db.exec(await Deno.readTextFile(`drizzle/migrations/${file}.sql`));
+    if (legacyMinimum) await db.exec('ALTER TABLE public.payment_requests ADD CONSTRAINT payment_requests_amount_cents_check CHECK(amount_cents>=50)');
+    for (const file of ['0050_sprint1_booking_payment_integrity','0051_sprint1_payment_summary_and_dossier_guard','0052_sprint1_original_deposit_price_precedence','0053_sprint2_final_collections','0054_sprint2_verified_retirement_lock','0055_sprint2_collection_evidence_protection','0056_sprint2_channel_amount_minimum']) await db.exec(await Deno.readTextFile(`drizzle/migrations/${file}.sql`));
     const admin='10000000-0000-4000-8000-000000000001';
     await db.exec(`CREATE OR REPLACE FUNCTION public.has_role(uuid,public.app_role) RETURNS boolean LANGUAGE sql AS 'SELECT $1 = ''${admin}''::uuid';`);
     const call = async (sql:string,args:unknown[]=[]) => (await db.query<{r:any}>(`SELECT ${sql} AS r`,args)).rows[0].r;
@@ -71,6 +72,17 @@ Deno.test("sprint 2: final collections, external partials, locks, environments a
     const final = (id:string,env='sandbox',user=admin) => call('prepare_final_collection($1,$2,$3)',[id,env,user]);
     const reason = (id:string,env='sandbox') => call('final_collection_reason($1,$2)',[id,env]);
     const external = (id:string,amount:number,key=crypto.randomUUID(),channel='bizum',env='sandbox',user=admin,date='2026-12-14T12:00:00Z') => call('record_external_collection($1,$2,$3,$4,$5,$6,$7,$8)',[id,env,channel,amount,date,'',key,user]);
+    const centsBooking=await booking(9000);
+    assertEquals((await external(centsBooking,8975,crypto.randomUUID(),'efectivo')).summary.balanceCents,25);
+    assertEquals((await final(centsBooking)).reason,'stripe_minimum');
+    await assertRejects(()=>db.query(`INSERT INTO payment_requests(booking_id,amount_cents,concept,payment_channel) VALUES($1,25,'Stripe 25','stripe')`,[centsBooking]), Error, 'payment_requests_channel_amount_check');
+    const lastQuarter=await external(centsBooking,25,crypto.randomUUID(),'efectivo');
+    assertEquals(lastQuarter.ok,true);assertEquals(lastQuarter.summary.paidCents,9000);assertEquals(lastQuarter.summary.balanceCents,0);
+    assertEquals(await reason(centsBooking),'already_settled');
+    const cent=await booking(100);
+    assertEquals((await external(cent,1,crypto.randomUUID(),'bizum')).summary.balanceCents,99);
+    assertEquals((await external(cent,0,crypto.randomUUID(),'efectivo')).reason,'invalid_parameters');
+    await assertRejects(()=>db.query(`INSERT INTO payment_requests(booking_id,amount_cents,concept) VALUES($1,0,'Stripe cero')`,[cent]));
     const b90=await booking(9000);await paid(b90,2700);
     const f=await final(b90);assertEquals(f.request.amount_cents,6300);
     const repeat=await final(b90);assertEquals(repeat.request.id,f.request.id);assertEquals(repeat.reused,true);

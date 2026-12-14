@@ -12,3 +12,10 @@ Deno.test('cobro final ignora importe del navegador, autentica y no envía sin a
 });
 Deno.test('Bizum exige confirmación explícita antes de registrar',async()=>{let calls=0;const db:any={auth:{getUser:async()=>({data:{user:{id}}})},from:()=>{const q:any={select:()=>q,eq:()=>q,then:(fn:any)=>Promise.resolve({data:[{role:'admin'}]}).then(fn)};return q;},rpc:()=>{calls++;}};const r=await handleCreatePaymentLink(new Request('http://localhost',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'external',id,environment:'sandbox',channel:'bizum',amountCents:2000,receivedAt:'2026-12-14T10:00:00Z',key:id,baseUrl:origin,confirmed:false})}),{db});assertEquals(r.status,400);await r.text();assertEquals(calls,0);});
 Deno.test('URL privada limita proyecto, HTTPS y entorno',()=>{assertEquals(collectionOrigin(origin,'sandbox'),origin);for(const [url,env] of [['https://evil.test','sandbox'],['http://localhost:8080','sandbox'],[origin,'live'],['https://naturalezasinlimites.es','sandbox']]){let rejected=false;try{collectionOrigin(url,env);}catch{rejected=true;}assertEquals(rejected,true);}assertEquals(collectionOrigin('https://naturalezasinlimites.es','live'),'https://naturalezasinlimites.es');});
+
+Deno.test('recibo de otra reserva no puede enviar correo',async()=>{
+ let sends=0;
+ const db:any={auth:{getUser:async()=>({data:{user:{id}}})},from:(table:string)=>{const q:any={select:()=>q,eq:()=>q,then:(fn:any)=>Promise.resolve({data:[{role:'admin'}]}).then(fn),maybeSingle:async()=>({data:{id,booking_id:'20000000-0000-4000-8000-000000000021',collection_final:true,status:'pagado',environment:'sandbox'}})};return q;}};
+ const r=await handleCreatePaymentLink(new Request('http://localhost',{method:'POST',headers:{Authorization:'Bearer local','Content-Type':'application/json'},body:JSON.stringify({action:'receipt',id,paymentRequestId:id,baseUrl:origin})}),{db,send:async()=>{sends++;return {status:'enviado'};}});
+ assertEquals(r.status,409);assertEquals((await r.json()).error,'receipt_booking_mismatch');assertEquals(sends,0);
+});

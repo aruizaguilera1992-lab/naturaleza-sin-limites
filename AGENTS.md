@@ -30,3 +30,5 @@
 - bookings.contact_id = firm CRM link; partial matches link only on admin click. DB triggers advance pipeline_stage forward-only and set next_action on sheet/payment/dossier events. Why: no ambiguous merges or manual handoffs.
 - New catalog activities get the auto 30% deposit only via an open-group outing's own price_cents (profileForEvent). Why: sell online without inventing prices.
 - Private bookings (no event_id) may skip the deposit only via admin setting status=confirmada. Why: open groups share seats.
+
+- Pin Vite's esbuild override independently from MCP and core-utils compiler overrides. Why: npm hoisting must not give Vite the MCP compiler and break the unchanged browser build target.

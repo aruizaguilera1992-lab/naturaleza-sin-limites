@@ -1,10 +1,16 @@
 # Roadmap
 
+## Correcciones Sprint 2 antes de aceptar
+- [x] Retirado el archivo nuevo de ejemplos; eliminadas las tres reservas, sus recibos y las cuatro cuentas ficticias de este sprint, sin tocar los otros ejemplos.
+- [x] Migración 0056: Bizum/efectivo desde 1 céntimo y Stripe desde 50; cierre 89,75 + 0,25 y rechazo Stripe 25 verificados con/sin restricción anterior y en una transacción local revertida.
+- [x] Modal aislado por reserva, reset al cerrar, respuestas tardías y retirada segura visible; recibos de otra reserva rechazados antes de enviar.
+- [x] 52 pruebas focalizadas (15 interfaz + 37 servidor/SQL), móvil 390 px con respuestas ficticias, tipos correctos y build real tanto con Bun como desde npm ci limpio; QR 1.5.4 en ambos lockfiles.
+
 ## Sprint 2 · Cobros por reserva
-- [x] Cobro final en servidor, abonos externos idempotentes y protecciones (0053–0055, compatible con 0050–0052).
+- [x] Cobro final en servidor, abonos externos idempotentes y protecciones (0053–0056, compatible con 0050–0052).
 - [x] Acción móvil en reservas, inscritos y fichas aceptadas; QR local y compartir explícito, recibos por canal y actualización de estado.
-- [x] 58 pruebas de servidor/SQL y 14 de interfaz; PostgreSQL local con solicitudes simultáneas y cuenta no admin; móvil a 390 px, QR decodificado y webhook firmado local. Tipos/compilación correctos; sin proveedores, envíos, cobros reales ni publicación.
-- Límite: Checkout y retirada con proveedor se prueban con dobles locales, no se verificó un cobro Stripe real ni entrega de email/WhatsApp. Los datos de ejemplo de este borrador no pasan a la web.
+- [x] Pruebas económicas y de concurrencia del sprint integradas; correcciones actuales verificadas en la lista anterior. Sin proveedores, envíos, cobros reales ni publicación.
+- Límite: Checkout y retirada con proveedor se prueban con dobles locales, no se verificó un cobro Stripe real ni entrega de email/WhatsApp. Los ejemplos del sprint y sus cuentas de prueba ya están retirados; no queda archivo de ejemplo nuevo para integrarse.
 
 ## Sprint 1 · Saldos, estados y enlaces de cobro (14/12/2026)
 - [x] Unificar también en admin (Reservas, Inscritos, Contactos y resumen) el cálculo del servidor, get-payment y correos; neto, acumulado y saldo por entorno, con estado económico independiente.

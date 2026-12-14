@@ -73,6 +73,9 @@
     "zod": "^3.25.76"
   },
   "overrides": {
+    "vite": {
+      "esbuild": "0.25.12"
+    },
     "postcss-selector-parser": "7.1.6",
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"

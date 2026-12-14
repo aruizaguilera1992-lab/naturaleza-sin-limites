@@ -19,6 +19,8 @@ export type PaymentRequest = {
   expires_at: string;
   payment_channel?: "stripe" | "bizum" | "efectivo";
   collection_final?: boolean;
+  stripe_session_id?: string | null;
+  checkout_created_at?: string | null;
   kind?: string;
   purpose?: "generic" | "booking_deposit_confirmation";
   total_cents?: number | null;
@@ -71,6 +73,7 @@ export const formatPaymentAmount = (cents: number, currency = "eur") =>
   }).format(cents / 100);
 
 const BLOCK_LABELS: Record<string, string> = {
+  receipt_booking_mismatch: "El recibo no pertenece a esta reserva. Cierra Cobros y vuelve a abrir la reserva correcta.",
   invalid_environment: "Entorno no válido",
   environment_disabled: "Pagos deshabilitados en este entorno",
   environment_origin_mismatch: "El enlace no corresponde a este entorno",

@@ -7,7 +7,7 @@ import { paymentsAllowed } from '../_shared/paymentSafety.ts';
 export const CollectionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('final'), id: z.string().uuid(), environment: z.enum(['sandbox','live']), baseUrl: z.string().url(), sendEmail: z.boolean().default(false) }),
   z.object({ action: z.literal('external'), id: z.string().uuid(), environment: z.enum(['sandbox','live']), channel: z.enum(['bizum','efectivo']), amountCents: z.number().int().min(1).max(2000000), receivedAt: z.string().datetime({ offset: true }), reference: z.string().max(160).default(''), key: z.string().uuid(), confirmed: z.literal(true), baseUrl: z.string().url() }),
-  z.object({ action: z.literal('receipt'), paymentRequestId: z.string().uuid(), baseUrl: z.string().url() }),
+  z.object({ action: z.literal('receipt'), id: z.string().uuid(), paymentRequestId: z.string().uuid(), baseUrl: z.string().url() }),
 ]);
 const PROJECT = 'e8067521-0f87-494a-b789-e89c9f7b9922';
 export function collectionOrigin(value: string, environment: string) {
@@ -25,6 +25,7 @@ export async function handleCollection(body: z.infer<typeof CollectionSchema>, d
     const { data, error } = await db.from('payment_requests').select('*').eq('id',body.paymentRequestId).maybeSingle();
     if (error) return {status:500,body:{error:'server_error'}};
     if (!data?.collection_final || data.status !== 'pagado') return {status:409,body:{error:'receipt_unavailable'}};
+    if (data.booking_id !== body.id) return {status:409,body:{error:'receipt_booking_mismatch'}};
     record = data; environment = data.environment;
   }
   if (!paymentsAllowed(environment,Deno.env.get('PAYMENTS_LIVE_ENABLED'))) return {status:403,body:{error:'environment_disabled'}};

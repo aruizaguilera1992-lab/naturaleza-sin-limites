@@ -1062,7 +1062,7 @@ export default function Admin() {
 
         <section aria-label="Datos principales" className="mt-5 rounded-xl border border-border bg-background/60 p-4">
           <dl className="grid grid-cols-2 gap-4">
-            <Field label={ev ? "Fecha y hora" : "Fecha"} value={<div className="space-y-2"><p>{bookingDate(b)}</p><BookingCollections bookingId={b.id} onChanged={() => void loadData()} /></div>} />
+            <Field label={ev ? "Fecha y hora" : "Fecha"} value={<div className="space-y-2"><p>{bookingDate(b)}</p><BookingCollections key={b.id} bookingId={b.id} onChanged={() => void loadData()} /></div>} />
             <Field label="Participantes" value={b.number_of_people} />
             <Field label="Cliente" value={b.name} />
             <Field label="Email" value={b.email || b.contact} />

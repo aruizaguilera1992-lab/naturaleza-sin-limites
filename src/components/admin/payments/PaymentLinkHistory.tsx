@@ -23,7 +23,9 @@ export function PaymentLinkHistory({
   onRetire,
   onCopied,
   onReceipt,
+  channelBlocker,
 }: {
+  channelBlocker?: PaymentRequest;
   payments: PaymentRequest[];
   blockReasons: Record<string, string | null>;
   automaticDepositAvailable?: boolean;
@@ -40,6 +42,11 @@ export function PaymentLinkHistory({
     onCopied(message);
   };
 
+  const startRetirement = (payment: PaymentRequest) => {
+    setReason(suggestedRetirementReason(blockReasons[payment.id]));
+    setRetiring(payment);
+  };
+
   const confirmRetirement = async () => {
     if (!retiring) return;
     setSaving(true);
@@ -50,6 +57,11 @@ export function PaymentLinkHistory({
 
   return (
     <>
+      {channelBlocker && <section role="alert" className="rounded-lg border border-destructive p-3 text-sm space-y-2">
+        <p>No puedes registrar Bizum ni efectivo mientras exista un enlace pendiente de esta reserva. Retíralo de forma segura antes de cambiar de canal.</p>
+        {(channelBlocker.stripe_session_id || channelBlocker.checkout_created_at) && <p>Checkout iniciado: si su estado es dudoso o hay un pago en proceso, la retirada seguirá bloqueada hasta verificarlo.</p>}
+        {channelBlocker.kind !== "senal" ? <Button variant="outline" className="min-h-11" onClick={() => startRetirement(channelBlocker)}>Retirar enlace para cambiar de canal</Button> : <p>La señal inicial no se retira desde cobros finales; revisa su estado antes de registrar otro canal.</p>}
+      </section>}
       {payments.length > 0 && (
         <div className="mt-2 space-y-2">
           {payments.map((payment) => {
@@ -105,8 +117,7 @@ export function PaymentLinkHistory({
                       variant="outline"
                       className="min-h-11 gap-1"
                       onClick={() => {
-                        setReason(suggestedRetirementReason(serverReason));
-                        setRetiring(payment);
+                        startRetirement(payment);
                       }}
                     >
                       <Ban className="h-3.5 w-3.5" /> Retirar enlace

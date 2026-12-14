@@ -173,7 +173,7 @@ function Editor({ row, contacts, catalog, onSaved, onDeleted, onOpenBooking, pre
         <div className="grid gap-3 sm:grid-cols-2">
           <div><Label htmlFor="sh-name">Nombre del cliente</Label><Input id="sh-name" value={c.customerName} onChange={(e) => set('customerName', e.target.value)} /></div>
           <div><Label htmlFor="sh-place">Recorrido / lugar</Label><Input id="sh-place" value={c.place} onChange={(e) => set('place', e.target.value)} /></div>
-          <div>{row?.accepted_at && row.booking_id && <BookingCollections bookingId={row.booking_id} date={c.date} />}<Label htmlFor="sh-date">Fecha propuesta (opcional)</Label><Input id="sh-date" type="date" value={c.date} onChange={(e) => set('date', e.target.value)} /><p className="mt-1 text-xs text-muted-foreground">Déjala vacía si la acordáis después: la ficha mostrará «Fecha a acordar».</p></div>
+          <div>{row?.accepted_at && row.booking_id && <BookingCollections key={row.booking_id} bookingId={row.booking_id} date={c.date} />}<Label htmlFor="sh-date">Fecha propuesta (opcional)</Label><Input id="sh-date" type="date" value={c.date} onChange={(e) => set('date', e.target.value)} /><p className="mt-1 text-xs text-muted-foreground">Déjala vacía si la acordáis después: la ficha mostrará «Fecha a acordar».</p></div>
           <div><Label htmlFor="sh-people">Personas (máx. {MAX_SHEET_PEOPLE})</Label><Input id="sh-people" type="number" min={1} max={MAX_SHEET_PEOPLE} value={c.people} onChange={(e) => set('people', Number(e.target.value))} /></div>
           <div><Label htmlFor="sh-exp">Caduca el</Label><Input id="sh-exp" type="date" value={expires} onChange={(e) => setExpires(e.target.value)} /></div>
         </div>

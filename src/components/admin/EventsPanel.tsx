@@ -612,7 +612,7 @@ export function EventsPanel({ catalogStart }: { catalogStart?: CatalogOutingStar
                       <Badge variant="outline">{ATTENDEE_STATE[a.state] ?? a.state}</Badge>
                     </div>
                     <BookingEconomics summary={paymentSummaries[a.booking_id]} compact />
-                    <BookingCollections bookingId={a.booking_id} date={new Date(event.starts_at).toLocaleDateString("es-ES")} onChanged={() => void toggleAttendees(event.id, true)} />
+                    <BookingCollections key={a.booking_id} bookingId={a.booking_id} date={new Date(event.starts_at).toLocaleDateString("es-ES")} onChanged={() => void toggleAttendees(event.id, true)} />
                     <div className="w-full">
                       <p className="text-xs font-medium text-foreground">Dossier anterior por reserva: {a.registered.length} de {a.participants}</p>
                       {a.registered.length > 0 && (

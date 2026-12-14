@@ -393,6 +393,13 @@
       "when": 1797283251605,
       "tag": "0055_sprint2_collection_evidence_protection",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797283671634,
+      "tag": "0056_sprint2_channel_amount_minimum",
+      "breakpoints": true
     }
   ]
 }
