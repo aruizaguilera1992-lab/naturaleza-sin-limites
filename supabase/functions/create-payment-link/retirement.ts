@@ -28,11 +28,14 @@ export async function retirePaymentLink(
   deps: RetireDeps = {},
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const { data: pr, error } = await db.from("payment_requests")
-    .select("id, environment, status, stripe_session_id, stripe_payment_intent_id, retired_at")
+    .select("id, environment, status, stripe_session_id, stripe_payment_intent_id, retired_at, checkout_created_at")
     .eq("id", input.paymentRequestId).maybeSingle();
   if (error) return { status: 500, body: { error: "server_error" } };
   if (!pr) return { status: 404, body: { error: "not_found" } };
 
+  if (!pr.stripe_session_id && pr.checkout_created_at && !pr.retired_at && pr.status === "pendiente") {
+    return { status: 409, body: { error: "payment_status_unverified" } };
+  }
   let sessionClear = !pr.stripe_session_id;
   if (pr.stripe_session_id && pr.status === "pendiente" && !pr.retired_at) {
     if (pr.environment !== "sandbox" && pr.environment !== "live") {
@@ -85,11 +88,13 @@ export async function retirePaymentLink(
     }
   }
 
-  const { data, error: rpcError } = await db.rpc("retire_payment_request", {
+  const { data, error: rpcError } = await db.rpc("retire_verified_collection", {
     _payment_request_id: pr.id,
     _reason: input.reason,
     _session_clear: sessionClear,
     _admin_user_id: adminUserId,
+    _expected_session_id: pr.stripe_session_id ?? null,
+    _expected_checkout_created_at: pr.checkout_created_at ?? null,
   });
   if (rpcError) return { status: 500, body: { error: "server_error" } };
   if (!data?.ok) return { status: 409, body: { error: data?.reason ?? "checkout_review_required" } };

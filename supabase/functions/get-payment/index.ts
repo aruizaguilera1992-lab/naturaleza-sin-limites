@@ -214,6 +214,8 @@ Deno.serve(async (req) => {
 
   const context = await readBookingEmailContext(supabase, pr.booking_id, { id: pr.id, amount_cents: pr.amount_cents, currency: pr.currency, environment: pr.environment }, pr.status === "pagado");
   const payment = {
+    channel: pr.payment_channel,
+    collectionFinal: pr.collection_final,
     kind: pr.kind === "senal" ? "senal" : "manual",
     totalCents: summary ? summary.totalCents : context.money?.totalCents ?? null,
     paidCents: summary ? summary.paidCents : context.money?.paidCents ?? (pr.status === "pagado" ? pr.amount_cents : 0),

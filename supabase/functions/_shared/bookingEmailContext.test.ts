@@ -133,3 +133,5 @@ Deno.test("paid private booking confirms date and uses accepted proposal for any
   tables.bookings.preferred_date = null;
   assertEquals((await readBookingEmailContext(db, "b1", { id: "p1", amount_cents: 100 }, true)).bookingDateConfirmed, false);
 });
+
+Deno.test("cobro final privado sin señal reconoce dinero y canal, sin volver a confirmar fecha",async()=>{const ctx=await readBookingEmailContext(fakeDb({status:"confirmada",rows:[{id:"p1",kind:"manual",amount_cents:8100,total_cents:9000,status:"pendiente",collection_final:true,payment_channel:"efectivo"}]}),"b1",{id:"p1",amount_cents:8100},true);assertEquals(ctx.bookingDateConfirmed,false);assertEquals(ctx.collectionFinal,true);const mail=renderBookingEmail({...ctx,activity:"Ejemplo",variant:"receipt",state:"pago_recibido"});assertEquals(mail.subject,"Pago recibido · Ejemplo");assert(mail.text.includes("Efectivo"));assert(!mail.text.includes("¡Felicidades"));});

@@ -14,7 +14,7 @@ function fakeDb(request: Record<string, unknown>) {
         }),
       }),
       rpc: async (name: string, args: any) => {
-        assertEquals(name, "retire_payment_request");
+        assertEquals(name, "retire_verified_collection");
         calls.sessionClear = args._session_clear;
         calls.updates++;
         return { data: { ok: true, alreadyRetired: false }, error: null };
@@ -65,3 +65,5 @@ Deno.test("estado de proveedor dudoso bloquea la retirada", async () => {
   assertEquals(result.body.error, "payment_status_unverified");
   assertEquals(calls.updates, 0);
 });
+
+Deno.test("Checkout creado sin respuesta bloquea retirada antes de llamar proveedor",async()=>{const {db,calls}=fakeDb({id:ID,environment:"sandbox",status:"pendiente",stripe_session_id:null,checkout_created_at:"2026-12-14T10:00:00Z"});const result=await retirePaymentLink(db,{paymentRequestId:ID,reason:"admin_retired"},"admin");assertEquals(result.status,409);assertEquals(calls.updates,0);});

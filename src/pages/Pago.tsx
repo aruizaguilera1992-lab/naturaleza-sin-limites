@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 
 type Payment = {
+  channel?: "stripe" | "bizum" | "efectivo";
+  collectionFinal?: boolean;
   kind: "senal" | "manual";
   totalCents: number | null;
   paidCents?: number;
@@ -216,6 +218,7 @@ export default function Pago() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       <PaymentTestModeBanner />
+      {payment?.status === "pagado" && payment.channel && <p className="px-4 pt-3 text-center text-sm text-foreground">Pago registrado · {{stripe: "Stripe", bizum: "Bizum", efectivo: "Efectivo"}[payment.channel]}</p>}
       <div className="mx-auto flex min-h-[calc(100vh-41px)] max-w-[1440px] flex-col px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
         <header className="mb-5 flex min-h-14 items-center justify-between gap-4 lg:mb-7">
           <Link to="/" aria-label="Naturaleza Sin Límites, inicio" className="inline-flex min-h-12 items-center rounded-md focus-visible:ring-offset-background">

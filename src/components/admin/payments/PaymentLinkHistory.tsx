@@ -1,3 +1,4 @@
+import { collectionBaseUrl } from "@/lib/collections";
 import { useState } from "react";
 import { Ban, CheckCircle2, Copy, Loader2, MessageCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -21,12 +22,14 @@ export function PaymentLinkHistory({
   automaticDepositAvailable = true,
   onRetire,
   onCopied,
+  onReceipt,
 }: {
   payments: PaymentRequest[];
   blockReasons: Record<string, string | null>;
   automaticDepositAvailable?: boolean;
   onRetire: (payment: PaymentRequest, reason: RetirementReason) => Promise<boolean>;
   onCopied: (message: string) => void;
+  onReceipt?: (payment: PaymentRequest) => void;
 }) {
   const [retiring, setRetiring] = useState<PaymentRequest | null>(null);
   const [reason, setReason] = useState<RetirementReason>("admin_retired");
@@ -59,22 +62,25 @@ export function PaymentLinkHistory({
             const shownReason = !usable && payment.kind === "senal" && !automaticDepositAvailable && !reason
               ? "automatic_without_event"
               : reason;
-            const url = `${window.location.origin}/pago/${payment.token}`;
+            const origin = payment.collection_final ? collectionBaseUrl(window.location.origin, payment.environment) : window.location.origin;
+            const url = `${origin}/pago/${payment.token}`;
             return (
               <div key={payment.id} className="rounded-lg border border-border bg-background/60 px-3 py-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-2 text-foreground">
                     {payment.status === "pagado" && <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />}
-                    <span className="break-words">{formatPaymentAmount(payment.amount_cents, payment.currency)} · {payment.concept}</span>
+                    <span className="break-words">{formatPaymentAmount(payment.amount_cents, payment.currency)} · {payment.concept} · {{stripe: "Stripe", bizum: "Bizum", efectivo: "Efectivo"}[payment.payment_channel ?? "stripe"]}</span>
                   </span>
                   <Badge variant={payment.status === "pagado" ? "default" : usable ? "outline" : "destructive"}>
                     {payment.status === "pagado" ? "Pagado" : usable ? "Pendiente" : payment.status === "retirado" ? "Retirado" : "Bloqueado"}
                   </Badge>
                 </div>
+                {payment.paid_at && <p className="mt-1 text-xs text-muted-foreground">Recibido: {new Date(payment.paid_at).toLocaleString("es-ES")}{payment.payment_reference ? ` · Ref. ${payment.payment_reference}` : ""}</p>}
                 {shownReason && payment.status !== "pagado" && (
                   <p className="mt-2 text-xs text-muted-foreground">Motivo: {paymentBlockLabel(shownReason)}</p>
                 )}
                 <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {payment.status === "pagado" && onReceipt && <Button size="sm" variant="outline" className="min-h-11" onClick={() => onReceipt(payment)}>Ver recibo</Button>}
                   {usable && (
                     <>
                       <Button size="sm" variant="ghost" className="min-h-11 gap-1" onClick={() => void copy(url, "Enlace copiado")}>
@@ -85,7 +91,7 @@ export function PaymentLinkHistory({
                         variant="ghost"
                         className="min-h-11 gap-1"
                         onClick={() => void copy(
-                          `¡Hola! Para confirmar tu plaza (${payment.concept}) puedes pagar ${formatPaymentAmount(payment.amount_cents, payment.currency)} de forma segura aquí:\n${url}\n\nGracias, Naturaleza Sin Límites`,
+                          `¡Hola! ${payment.collection_final ? "Para abonar el importe pendiente" : "Para confirmar tu plaza"} (${payment.concept}) puedes pagar ${formatPaymentAmount(payment.amount_cents, payment.currency)} de forma segura aquí:\n${url}\n\nGracias, Naturaleza Sin Límites`,
                           "Mensaje para WhatsApp copiado",
                         )}
                       >

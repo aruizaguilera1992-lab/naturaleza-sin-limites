@@ -14,7 +14,7 @@ export async function readBookingEmailContext(db: any, bookingId: string | null,
   const { data: event } = link?.event_id ? await db.from("activity_events").select("starts_at, price_cents, whatsapp_group_url").eq("id", link.event_id).maybeSingle() : { data: null };
   const context: Partial<BookingEmailData> = { activity: booking.activity, date: event?.starts_at ?? booking.preferred_date, people: booking.number_of_people, name: booking.name, email: booking.email, phone: booking.phone, scheduled: Boolean(link), whatsappGroup: event?.whatsapp_group_url ?? null };
   if (!payment) return context;
-  let paymentQuery = db.from("payment_requests").select("id, kind, amount_cents, total_cents, status, retired_at").eq("booking_id", bookingId);
+  let paymentQuery = db.from("payment_requests").select("id, kind, amount_cents, total_cents, status, retired_at, collection_final, payment_channel").eq("booking_id", bookingId);
   if (payment.environment) paymentQuery = paymentQuery.eq("environment", payment.environment);
   const { data: rows, error: paymentError } = await paymentQuery;
   if (paymentError || !rows) return { ...context, money: { paymentCents: payment.amount_cents, currency: payment.currency } };
@@ -26,6 +26,9 @@ export async function readBookingEmailContext(db: any, bookingId: string | null,
   // partial payment acknowledges money only and never repeats that confirmation.
   context.bookingDateConfirmed = received && !link && Boolean(booking.preferred_date) &&
     !["cancelada", "incidencia_plazas"].includes(booking.status) && !hasPriorPayment;
+  context.collectionFinal = Boolean(current?.collection_final);
+  context.paymentChannel = current?.payment_channel;
+  if (current?.collection_final) context.bookingDateConfirmed = false;
   context.paymentKind = current?.kind;
   if (!context.scheduled && current?.kind === "senal" && booking.status !== "cancelada") {
     if (adminSignalEmail) context.manualConfirmation = true;

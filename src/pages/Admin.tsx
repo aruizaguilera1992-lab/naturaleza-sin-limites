@@ -35,6 +35,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { useToast } from "@/hooks/use-toast";
 import { getStripeEnvironment } from "@/lib/stripe";
 import { BookingEconomics, EconomicStateBadge } from "@/components/admin/payments/BookingEconomics";
+import { BookingCollections } from "@/components/admin/payments/BookingCollections";
 import { PaymentLinkHistory } from "@/components/admin/payments/PaymentLinkHistory";
 import {
   isPaymentLinkUsable,
@@ -1061,7 +1062,7 @@ export default function Admin() {
 
         <section aria-label="Datos principales" className="mt-5 rounded-xl border border-border bg-background/60 p-4">
           <dl className="grid grid-cols-2 gap-4">
-            <Field label={ev ? "Fecha y hora" : "Fecha"} value={bookingDate(b)} />
+            <Field label={ev ? "Fecha y hora" : "Fecha"} value={<div className="space-y-2"><p>{bookingDate(b)}</p><BookingCollections bookingId={b.id} onChanged={() => void loadData()} /></div>} />
             <Field label="Participantes" value={b.number_of_people} />
             <Field label="Cliente" value={b.name} />
             <Field label="Email" value={b.email || b.contact} />
@@ -1090,7 +1091,7 @@ export default function Admin() {
             totalCents={fin?.grossCents ?? null}
             onSave={(p) => updateDiscount(b.id, p)}
           />
-          {(() => {
+          {!["confirmada", "cancelada", "incidencia_plazas"].includes(b.status) && (() => {
             const sug = suggestedDepositFromSummary(fin, own, paymentBlockReasons);
             const base = depositConfirmationOption(b, own, sug !== null);
             const depositConfirmation = !fin?.priceReliable

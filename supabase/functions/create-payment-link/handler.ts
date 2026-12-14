@@ -12,6 +12,8 @@ import {
 } from "../_shared/depositConfirmation.ts";
 import { RETIREMENT_REASONS, retirePaymentLink, type RetireDeps } from "./retirement.ts";
 
+import { CollectionSchema, handleCollection } from "./collections.ts";
+
 const CreateSchema = z.object({
   action: z.literal("create").optional().default("create"),
   target: z.enum(["booking", "contact"]),
@@ -31,7 +33,7 @@ const RetireSchema = z.object({
   reason: z.enum(RETIREMENT_REASONS),
 });
 
-export const BodySchema = z.union([CreateSchema, RetireSchema]);
+export const BodySchema = z.union([CreateSchema, RetireSchema, CollectionSchema]);
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -64,6 +66,10 @@ export async function handleCreatePaymentLink(req: Request, deps: Deps): Promise
   const body = parsed.data;
   if (body.action === "retire") {
     const result = await retirePaymentLink(supabase, body, user.id, deps.retire);
+    return json(result.body, result.status);
+  }
+  if (body.action === "final" || body.action === "external" || body.action === "receipt") {
+    const result = await handleCollection(body, supabase, user.id, send);
     return json(result.body, result.status);
   }
   const depositIntent = body.purpose === DEPOSIT_CONFIRMATION_PURPOSE;

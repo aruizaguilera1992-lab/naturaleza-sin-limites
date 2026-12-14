@@ -62,6 +62,8 @@ export interface BookingEmailData {
   scheduled?: boolean;
   paymentKind?: string | null;
   manualConfirmation?: boolean;
+  collectionFinal?: boolean;
+  paymentChannel?: string;
   bookingDateConfirmed?: boolean;
   reference?: string | null;
   sandbox?: boolean;
@@ -127,6 +129,7 @@ export function renderBookingEmail(d: BookingEmailData): RenderedEmail {
   let intro: string;
   if (d.variant === "request_admin") intro = d.scheduled ? "Hay una reserva en una salida programada pendiente de pago." : "Revisa la disponibilidad de la fecha, el precio final y el anticipo antes de responder.";
   else if (d.variant === "request_customer") intro = "Hemos recibido tu solicitud. Te confirmaremos la disponibilidad, el precio final y el anticipo antes de enviarte el enlace de pago. Aún no es una reserva confirmada y no se ha cobrado nada.";
+  else if (d.variant === "payment_link" && d.collectionFinal) intro = "Puedes abonar el importe pendiente de tu actividad desde este enlace personal. Este cobro no modifica la fecha ni las plazas ya confirmadas.";
   else if (d.variant === "payment_link") intro = manual ? (manualDated ? `Hemos confirmado tu actividad para el ${date}. Para completar la reserva, abona la señal${validCents(d.money?.paymentCents) ? ` de ${moneyText(d.money.paymentCents, d.money?.currency)}` : ""} desde el enlace.` : "La fecha está pendiente de confirmar. Puedes abonar la señal desde el enlace; coordinaremos contigo la fecha de la actividad.") : d.scheduled ? "Completa el pago de la señal para confirmar tus plazas en la salida programada, una vez verificados el pago y las plazas." : "Puedes realizar el pago desde tu enlace personal. El pago no confirma por sí solo la fecha solicitada: te escribiremos para confirmarla.";
   else if (privateConfirmed) intro = `${admin ? "Se ha recibido el pago. La actividad" : "Hemos recibido tu pago. Tu actividad"} y la fecha están confirmadas para el ${date}.`;
   else if (manual && paymentReceived) intro = manualDated ? `${admin ? "Se ha recibido la señal." : "Hemos recibido tu señal."} ${admin ? "La actividad está confirmada" : "Tu actividad está confirmada"} para el ${date}.` : "Señal recibida. La fecha está pendiente de confirmar; coordinaremos la actividad contigo.";
@@ -138,7 +141,7 @@ export function renderBookingEmail(d: BookingEmailData): RenderedEmail {
   const effectiveState = privateConfirmed ? "Actividad y fecha confirmadas" : manual ? manualDated ? "Actividad y fecha confirmadas" : "Fecha pendiente de confirmación" : stateText[d.state];
   const rows: [string, string][] = [["Actividad", activity], ["Estado", effectiveState]];
   if (manual || signal && paymentReceived) rows.push(["Pago", complete ? "Pago completo" : paymentReceived ? "Señal recibida" : "Señal pendiente de pago"]);
-  rows.push([d.scheduled ? "Salida" : manualDated || privateConfirmed ? "Fecha confirmada" : "Fecha solicitada", date ?? "Pendiente de confirmar"]);
+  rows.push([d.collectionFinal ? "Fecha de la actividad" : d.scheduled ? "Salida" : manualDated || privateConfirmed ? "Fecha confirmada" : "Fecha solicitada", date ?? "Pendiente de confirmar"]);
   if (d.people != null && clean(String(d.people))) rows.push(["Personas", String(d.people)]);
   if (admin) {
     for (const [label, value] of [["Cliente", d.name], ["Email", d.email], ["Teléfono", d.phone], ["Experiencia", d.level]] as const) if (clean(value)) rows.push([label, String(value).trim()]);
@@ -158,6 +161,7 @@ export function renderBookingEmail(d: BookingEmailData): RenderedEmail {
   }
   if (admin && clean(d.message)) notes.push(`Mensaje del cliente: ${d.message}`);
   if (admin && clean(d.operational)) notes.push(String(d.operational));
+  if (d.paymentChannel) notes.push(`Canal: ${{stripe: "Stripe", bizum: "Bizum", efectivo: "Efectivo"}[d.paymentChannel] ?? d.paymentChannel}`);
   if (admin && clean(d.reference)) notes.push(`Referencia del pago: ${d.reference}`);
   if (d.sandbox) notes.push("Entorno de pruebas · no es un cobro real.");
   const actionUrl = admin ? `${EMAIL_BRAND.site}/admin` : d.variant === "payment_link" && !complete ? safeEmailUrl(d.payUrl) : null;

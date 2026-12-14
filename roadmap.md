@@ -1,5 +1,11 @@
 # Roadmap
 
+## Sprint 2 · Cobros por reserva
+- [x] Cobro final en servidor, abonos externos idempotentes y protecciones (0053–0055, compatible con 0050–0052).
+- [x] Acción móvil en reservas, inscritos y fichas aceptadas; QR local y compartir explícito, recibos por canal y actualización de estado.
+- [x] 58 pruebas de servidor/SQL y 14 de interfaz; PostgreSQL local con solicitudes simultáneas y cuenta no admin; móvil a 390 px, QR decodificado y webhook firmado local. Tipos/compilación correctos; sin proveedores, envíos, cobros reales ni publicación.
+- Límite: Checkout y retirada con proveedor se prueban con dobles locales, no se verificó un cobro Stripe real ni entrega de email/WhatsApp. Los datos de ejemplo de este borrador no pasan a la web.
+
 ## Sprint 1 · Saldos, estados y enlaces de cobro (14/12/2026)
 - [x] Unificar también en admin (Reservas, Inscritos, Contactos y resumen) el cálculo del servidor, get-payment y correos; neto, acumulado y saldo por entorno, con estado económico independiente.
 - [x] Acumular pagos por reserva y entorno sin sobrescribir ni mezclar entornos; separar estado económico y reserva, conservar canceladas/incidencias y evitar plazas o dossier repetidos en saldos.

@@ -306,7 +306,7 @@ async function fulfill(session: any, env: StripeEnv) {
   // the SAME transaction as the confirmation.
   const { data: pr, error: prError } = await supabase
     .from("payment_requests")
-    .select("id, concept, booking_id, customer_email, environment")
+    .select("id, concept, booking_id, customer_email, environment, collection_final")
     .eq("token", token)
     .maybeSingle();
   if (prError) {
@@ -350,6 +350,7 @@ async function fulfill(session: any, env: StripeEnv) {
     hasPriorPayment = Boolean(prior?.length);
   }
 
+  hasPriorPayment = hasPriorPayment || Boolean(pr.collection_final);
   const context = await readBookingEmailContext(supabase, pr.booking_id ?? null, { id: pr.id, amount_cents: amountCents, currency, environment: pr.environment }, true);
   const base = {
     context,

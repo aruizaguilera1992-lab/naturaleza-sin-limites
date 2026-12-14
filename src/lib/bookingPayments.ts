@@ -17,6 +17,8 @@ export type PaymentRequest = {
   created_at: string;
   environment: PaymentEnvironment;
   expires_at: string;
+  payment_channel?: "stripe" | "bizum" | "efectivo";
+  collection_final?: boolean;
   kind?: string;
   purpose?: "generic" | "booking_deposit_confirmation";
   total_cents?: number | null;
@@ -69,6 +71,21 @@ export const formatPaymentAmount = (cents: number, currency = "eur") =>
   }).format(cents / 100);
 
 const BLOCK_LABELS: Record<string, string> = {
+  invalid_environment: "Entorno no válido",
+  environment_disabled: "Pagos deshabilitados en este entorno",
+  environment_origin_mismatch: "El enlace no corresponde a este entorno",
+  booking_unconfirmed: "La reserva no está confirmada",
+  date_unconfirmed: "Fecha pendiente de confirmar",
+  seats_unconfirmed: "Plazas no confirmadas o bloqueadas",
+  seat_incident: "Incidencia de plazas pendiente",
+  payment_review: "Cobro o importe en revisión",
+  existing_pending: "Retira antes los enlaces pendientes para cambiar de canal o importe",
+  checkout_review_required: "Hay una sesión Stripe activa o dudosa; verifica y retira el enlace antes de continuar",
+  payment_status_unverified: "No se pudo verificar la sesión Stripe; no se ha retirado el enlace",
+  amount_changed: "El saldo ha cambiado; retira el enlace y prepara uno nuevo",
+  idempotency_conflict: "Este registro ya se utilizó con otros datos; comprueba el historial",
+  stripe_minimum: "Saldo inferior al mínimo de Stripe (0,50 €); registra el dinero recibido por otro canal",
+  invalid_parameters: "Importe o fecha de recepción no válidos",
   expired: "Caducado",
   superseded_by_payment: "Superado por un pago posterior",
   duplicate_pending: "Sustituido por una solicitud más reciente",
