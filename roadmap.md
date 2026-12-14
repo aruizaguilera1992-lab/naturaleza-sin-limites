@@ -1,11 +1,12 @@
 # Roadmap
 
 ## Sprint 1 · Saldos, estados y enlaces de cobro (14/12/2026)
-- [ ] Unificar en céntimos el total pactado, descuento, pagos acumulados y saldo en admin, página de pago, servidor y correos; marcar precio desconocido, excesos e incoherencias.
-- [ ] Separar el estado económico calculado del estado de reserva/plazas y conservar confirmaciones, idempotencia, dossiers y notificaciones.
-- [ ] Validar y reutilizar enlaces vigentes; bloquear obsoletos y reemplazos inseguros, conservar historial y ofrecer retirada administrativa confirmada.
-- [ ] Probar localmente con mocks los importes 90/27/63, 90 con 10 %, 270 con 10 % y 162 pagados, caducidad, doble clic, webhook duplicado, cancelación, precio desconocido y plazas.
-- [ ] Ejecutar pruebas de funciones y compilación; revisar el admin móvil sin publicar, fusionar, cobrar, enviar mensajes ni tocar datos históricos.
+- [ ] Unificar también en admin (Reservas, Inscritos, Contactos y resumen) el cálculo ya aplicado en servidor, get-payment y los correos de estos flujos; la interfaz se revisa en el paso siguiente.
+- [x] Acumular pagos por reserva y entorno sin sobrescribir ni mezclar entornos; separar estado económico y reserva, conservar canceladas/incidencias y evitar plazas o dossier repetidos en saldos.
+- [x] Crear/reutilizar enlaces con bloqueo transaccional; validar antes de Checkout, bloquear obsoletos y permitir retirada administrativa solo con sesión verificada, conservando historial y señales automáticas.
+- [x] Pasar 76 pruebas locales con mocks y SQL desechable: 90/27/63, privada 81, 270 con 10 % y 162 pagados, enlace 72,90 obsoleto, caducidad, doble clic, webhook duplicado, cancelación, precio desconocido, entornos y plazas.
+- [x] Comprobar tipos y compilación; cero filas sintéticas restantes, sin publicar, fusionar, cobrar, enviar mensajes ni tocar datos históricos.
+- [ ] Revisar y conectar la interfaz admin móvil con motivos de obsolescencia, saldos y confirmación de retirada.
 - Límites de este sprint: sin QR, nuevo cobro final, registro de efectivo/Bizum ni fidelización.
 
 ## Dossier global por salida pública (09/12/2026)

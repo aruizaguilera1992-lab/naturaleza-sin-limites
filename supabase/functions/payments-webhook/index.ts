@@ -306,7 +306,7 @@ async function fulfill(session: any, env: StripeEnv) {
   // the SAME transaction as the confirmation.
   const { data: pr, error: prError } = await supabase
     .from("payment_requests")
-    .select("id, concept, booking_id, customer_email")
+    .select("id, concept, booking_id, customer_email, environment")
     .eq("token", token)
     .maybeSingle();
   if (prError) {
@@ -333,7 +333,24 @@ async function fulfill(session: any, env: StripeEnv) {
     hasEvent = Boolean(link);
   }
 
-  const context = await readBookingEmailContext(supabase, pr.booking_id ?? null, { id: pr.id, amount_cents: amountCents, currency }, true);
+  let hasPriorPayment = false;
+  if (pr.booking_id) {
+    const { data: prior, error: priorError } = await supabase
+      .from("payment_requests")
+      .select("id")
+      .eq("booking_id", pr.booking_id)
+      .eq("environment", pr.environment)
+      .eq("status", "pagado")
+      .neq("id", pr.id)
+      .limit(1);
+    if (priorError) {
+      console.error("prior payment read failed", priorError);
+      throw new Error("read_failed");
+    }
+    hasPriorPayment = Boolean(prior?.length);
+  }
+
+  const context = await readBookingEmailContext(supabase, pr.booking_id ?? null, { id: pr.id, amount_cents: amountCents, currency, environment: pr.environment }, true);
   const base = {
     context,
     paymentRequestId: pr.id as string,
@@ -352,11 +369,13 @@ async function fulfill(session: any, env: StripeEnv) {
   ];
   // Seat-confirmed email for scheduled outings is only queued AFTER the seats
   // are confirmed below; other payments get a truthful "payment received".
-  if (email && !hasEvent) {
+  if (email && (!hasEvent || hasPriorPayment)) {
     intents.push(customerIntent({
       ...base,
       email,
-      variant: pr.booking_id ? "fecha_pendiente" : "pago_recibido",
+      // Additional payments acknowledge money only: never repeat the activity,
+      // seat or dossier confirmation produced by the first payment.
+      variant: hasPriorPayment ? "pago_recibido" : pr.booking_id ? "fecha_pendiente" : "pago_recibido",
     }));
   }
 
@@ -401,7 +420,7 @@ async function fulfill(session: any, env: StripeEnv) {
 
   // Turn the temporary seat hold on a scheduled outing into a confirmed seat.
   const confirmedBookingId: string | null = outcome.booking_id ?? pr.booking_id ?? null;
-  if (confirmedBookingId && hasEvent) {
+  if (confirmedBookingId && hasEvent && outcome.seat_action_required) {
     const { data: seats, error: seatError } = await supabase.rpc("confirm_event_seats", {
       _booking_id: confirmedBookingId,
     });

@@ -10,8 +10,10 @@ import {
   depositConfirmationError,
   type DepositConfirmationEvidence,
 } from "../_shared/depositConfirmation.ts";
+import { RETIREMENT_REASONS, retirePaymentLink, type RetireDeps } from "./retirement.ts";
 
-export const BodySchema = z.object({
+const CreateSchema = z.object({
+  action: z.literal("create").optional().default("create"),
   target: z.enum(["booking", "contact"]),
   id: z.string().uuid(),
   amountCents: z.number().int().min(50).max(2_000_000),
@@ -23,6 +25,14 @@ export const BodySchema = z.object({
   purpose: z.enum(["generic", DEPOSIT_CONFIRMATION_PURPOSE]).optional().default("generic"),
 });
 
+const RetireSchema = z.object({
+  action: z.literal("retire"),
+  paymentRequestId: z.string().uuid(),
+  reason: z.enum(RETIREMENT_REASONS),
+});
+
+export const BodySchema = z.union([CreateSchema, RetireSchema]);
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
@@ -30,6 +40,7 @@ export type Deps = {
   db: any;
   send?: (db: any, intent: NotificationIntent) => Promise<{ status: string; error?: string }>;
   now?: () => Date;
+  retire?: RetireDeps;
 };
 
 export async function handleCreatePaymentLink(req: Request, deps: Deps): Promise<Response> {
@@ -51,6 +62,10 @@ export async function handleCreatePaymentLink(req: Request, deps: Deps): Promise
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) return json({ error: "Datos no válidos", details: parsed.error.flatten() }, 400);
   const body = parsed.data;
+  if (body.action === "retire") {
+    const result = await retirePaymentLink(supabase, body, user.id, deps.retire);
+    return json(result.body, result.status);
+  }
   const depositIntent = body.purpose === DEPOSIT_CONFIRMATION_PURPOSE;
 
   let customerEmail: string | null = null;
@@ -81,7 +96,7 @@ export async function handleCreatePaymentLink(req: Request, deps: Deps): Promise
       const { data: link, error: linkError } = await supabase.from("activity_event_bookings").select("id").eq("booking_id", body.id).maybeSingle();
       if (linkError) return json({ error: "No se pudo comprobar la salida" }, 500);
       scheduled = Boolean(link);
-      const { data: rows, error: rowsError } = await supabase.from("payment_requests").select("id, kind, status").eq("booking_id", body.id);
+      const { data: rows, error: rowsError } = await supabase.from("payment_requests").select("id, kind, status").eq("booking_id", body.id).eq("environment", body.environment);
       if (rowsError) return json({ error: "No se pudieron comprobar los cobros" }, 500);
       payments = rows ?? [];
       const { data: logs, error: logsError } = await supabase.from("notification_log").select("payment_request_id, payload").eq("booking_id", body.id).eq("kind", "enlace_pago").eq("status", "enviado");
@@ -94,34 +109,59 @@ export async function handleCreatePaymentLink(req: Request, deps: Deps): Promise
     if (!customerEmail && !customerPhone) return json({ error: "La reserva no tiene un email ni un teléfono válidos" }, 409);
   }
 
-  const { data: pending } = await supabase.from("payment_requests")
-    .select("id, token, amount_cents, currency, concept, expires_at, status")
-    .eq(body.target === "booking" ? "booking_id" : "contact_id", body.id)
-    .eq("status", "pendiente").order("created_at", { ascending: false }).limit(1).maybeSingle();
-
-  let record = pending && new Date(pending.expires_at).getTime() > now.getTime() && pending.amount_cents === body.amountCents ? pending : null;
-  if (!record) {
-    const { data: created, error } = await supabase.from("payment_requests").insert({
-      booking_id: body.target === "booking" ? body.id : null,
-      contact_id: body.target === "contact" ? body.id : null,
-      amount_cents: body.amountCents,
-      concept: body.concept,
-      customer_email: customerEmail,
-      environment: body.environment,
-    }).select("id, token, amount_cents, currency, concept, expires_at, status").single();
-    if (error || !created) {
-      console.error("Insert payment_request error", error);
-      return json({ error: "No se pudo crear el cobro" }, 500);
+  let record: any = null;
+  let reused = false;
+  if (body.target === "booking") {
+    const { data, error } = await supabase.rpc("create_or_reuse_payment_request", {
+      _booking_id: body.id,
+      _amount_cents: body.amountCents,
+      _concept: body.concept,
+      _environment: body.environment,
+      _customer_email: customerEmail,
+      _purpose: body.purpose,
+    });
+    if (error) {
+      console.error("create_or_reuse_payment_request error", error);
+      return json({ error: "No se pudo crear o validar el cobro" }, 500);
     }
-    record = created;
+    if (!data?.ok) {
+      const reason = String(data?.reason ?? "unavailable");
+      return json({ error: reason, summary: data?.summary ?? null }, reason === "not_found" ? 404 : 409);
+    }
+    record = data.request;
+    reused = Boolean(data.reused);
+  } else {
+    // Contact requests keep their existing flow until they have a booking.
+    const { data: pending } = await supabase.from("payment_requests")
+      .select("id, token, amount_cents, currency, concept, expires_at, status")
+      .eq("contact_id", body.id).eq("environment", body.environment)
+      .eq("status", "pendiente").is("retired_at", null)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    record = pending && new Date(pending.expires_at).getTime() > now.getTime() && pending.amount_cents === body.amountCents ? pending : null;
+    reused = Boolean(record);
+    if (!record) {
+      const { data: created, error } = await supabase.from("payment_requests").insert({
+        contact_id: body.id,
+        amount_cents: body.amountCents,
+        concept: body.concept,
+        customer_email: customerEmail,
+        environment: body.environment,
+      }).select("id, token, amount_cents, currency, concept, expires_at, status").single();
+      if (error || !created) {
+        console.error("Insert payment_request error", error);
+        return json({ error: "No se pudo crear el cobro" }, 500);
+      }
+      record = created;
+    }
   }
 
   const url = `${body.baseUrl.replace(/\/$/, "")}/pago/${record.token}`;
-  const table = body.target === "booking" ? "bookings" : "contact_submissions";
-  const { error: statusError } = await supabase.from(table).update({ status: "pendiente_pago" }).eq("id", body.id);
-  if (statusError) {
-    console.error("Status update error", statusError);
-    return json({ error: "No se pudo actualizar el estado de la solicitud" }, 500);
+  if (body.target === "contact") {
+    const { error: statusError } = await supabase.from("contact_submissions").update({ status: "pendiente_pago" }).eq("id", body.id);
+    if (statusError) {
+      console.error("Status update error", statusError);
+      return json({ error: "No se pudo actualizar el estado de la solicitud" }, 500);
+    }
   }
 
   let email: { status: string; error?: string } = { status: "no_solicitado" };
@@ -131,7 +171,7 @@ export async function handleCreatePaymentLink(req: Request, deps: Deps): Promise
       // Sin email: la confirmación se prepara para el teléfono por WhatsApp.
       if (customerPhone) {
         const activityDate = depositIntent ? booking!.preferred_date! : undefined;
-        const context = await readBookingEmailContext(supabase, body.target === "booking" ? body.id : null, record, false, true, activityDate ? { depositConfirmationDate: activityDate } : {});
+        const context = await readBookingEmailContext(supabase, body.target === "booking" ? body.id : null, { ...record, environment: body.environment }, false, true, activityDate ? { depositConfirmationDate: activityDate } : {});
         const message = buildWhatsappPaymentMessage({
           name: customerName,
           activity: context.activity ?? record.concept,
@@ -156,7 +196,7 @@ export async function handleCreatePaymentLink(req: Request, deps: Deps): Promise
       }
     } else {
       const activityDate = depositIntent ? booking!.preferred_date! : undefined;
-      const context = await readBookingEmailContext(supabase, body.target === "booking" ? body.id : null, record, false, true, activityDate ? { depositConfirmationDate: activityDate } : {});
+      const context = await readBookingEmailContext(supabase, body.target === "booking" ? body.id : null, { ...record, environment: body.environment }, false, true, activityDate ? { depositConfirmationDate: activityDate } : {});
       const presentation: DepositConfirmationEvidence | undefined = depositIntent && context.manualConfirmation
         ? { purpose: DEPOSIT_CONFIRMATION_PURPOSE, payment_request_id: record.id, booking_id: body.id, recipient: customerEmail, activity_date: activityDate!, amount_cents: record.amount_cents, issued_at: now.toISOString() }
         : undefined;
@@ -184,5 +224,5 @@ export async function handleCreatePaymentLink(req: Request, deps: Deps): Promise
     }
   }
 
-  return json({ ok: true, url, token: record.token, reused: Boolean(pending && record.id === pending.id), purpose: body.purpose, email, ...(whatsapp ? { whatsapp } : {}) });
+  return json({ ok: true, url, token: record.token, reused, purpose: body.purpose, email, ...(whatsapp ? { whatsapp } : {}) });
 }

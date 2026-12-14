@@ -156,10 +156,25 @@ Deno.serve(async (req) => {
     return json({ error: "Los pagos de este entorno están deshabilitados" }, 403);
   }
 
+  // Server-side validation is repeated on every public read and immediately
+  // before Checkout. Only public economic totals are exposed below.
+  const { data: validation, error: validationError } = await supabase.rpc("validate_payment_request", { _token: token });
+  if (validationError) {
+    console.error("validate_payment_request failed", validationError);
+    return json({ error: "server_error" }, 500);
+  }
+  const summary = validation?.summary ?? null;
+  const availabilityReason: string | null = validation?.ok ? null : validation?.reason ?? "unavailable";
+  if (pr.status === "pendiente" && availabilityReason) {
+    status = availabilityReason === "expired" ? "caducado" : "no_disponible";
+  } else if (pr.status === "retirado") {
+    status = "no_disponible";
+  }
+
   // After returning from checkout, ask the payment provider about THIS
   // session only to tell "processing" apart; confirmation is still webhook-only.
   let sessionState: "procesando" | "confirmando" | null = null;
-  if (checkSession && pr.status === "pendiente" && pr.stripe_session_id &&
+  if (checkSession && pr.status === "pendiente" && !availabilityReason && pr.stripe_session_id &&
       (pr.environment === "sandbox" || pr.environment === "live")) {
     try {
       const s = await createStripeClient(pr.environment as StripeEnv)
@@ -192,17 +207,23 @@ Deno.serve(async (req) => {
   let bookingState: "confirmada" | "fecha_pendiente" | "en_revision" | null = null;
   if (pr.status === "pagado") {
     if (!pr.booking_id) bookingState = null;
+    else if (summary?.bookingStatus === "cancelada" || summary?.bookingStatus === "incidencia_plazas") bookingState = "en_revision";
     else if (!hasEvent) bookingState = date ? "confirmada" : "fecha_pendiente";
     else bookingState = seatState === "confirmada" ? "confirmada" : "en_revision";
   }
 
-  const context = await readBookingEmailContext(supabase, pr.booking_id, { id: pr.id, amount_cents: pr.amount_cents, currency: pr.currency }, pr.status === "pagado");
+  const context = await readBookingEmailContext(supabase, pr.booking_id, { id: pr.id, amount_cents: pr.amount_cents, currency: pr.currency, environment: pr.environment }, pr.status === "pagado");
   const payment = {
     kind: pr.kind === "senal" ? "senal" : "manual",
-    totalCents: context.money?.totalCents ?? null,
-    paidCents: context.money?.paidCents ?? (pr.status === "pagado" ? pr.amount_cents : 0),
+    totalCents: summary?.totalCents ?? context.money?.totalCents ?? null,
+    paidCents: summary?.paidCents ?? context.money?.paidCents ?? (pr.status === "pagado" ? pr.amount_cents : 0),
+    balanceCents: summary?.balanceCents ?? null,
     unitCents: context.money?.unitCents ?? null,
-    discountCents: context.money?.discountCents ?? null,
+    discountCents: summary?.discountCents ?? context.money?.discountCents ?? null,
+    economicState: summary?.economicState ?? null,
+    priceReliable: summary?.priceReliable ?? false,
+    reviewRequired: Boolean(summary?.reviewRequired || pr.review_required),
+    availabilityReason,
     environment: pr.environment,
     sessionState,
     bookingState,

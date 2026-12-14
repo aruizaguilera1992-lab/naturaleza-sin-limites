@@ -351,6 +351,20 @@
       "when": 1797193390504,
       "tag": "0049_general_event_dossier_participants",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797280043564,
+      "tag": "0050_sprint1_booking_payment_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797280451072,
+      "tag": "0051_sprint1_payment_summary_and_dossier_guard",
+      "breakpoints": true
     }
   ]
 }

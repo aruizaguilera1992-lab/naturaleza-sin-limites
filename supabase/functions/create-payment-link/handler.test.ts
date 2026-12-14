@@ -11,11 +11,33 @@ const NOW = new Date("2027-05-01T10:00:00Z");
 
 // In-memory mock: no real INSERT/UPDATE, no network, no email.
 function memoryDb(seed: Record<string, any[]>) {
-  const tables: Record<string, any[]> = { user_roles: [{ user_id: "admin", role: "admin" }], ...structuredClone(seed) };
+  const tables: Record<string, any[]> = { user_roles: [{ user_id: "admin", role: "admin" }], payment_requests: [], notification_log: [], ...structuredClone(seed) };
   const writes: string[] = [];
   const db = {
     tables, writes,
     auth: { getUser: async (t: string) => ({ data: { user: t === "ok" ? { id: "admin" } : null } }) },
+    async rpc(name: string, args: any) {
+      if (name !== "create_or_reuse_payment_request") throw new Error(`RPC inesperada: ${name}`);
+      const b = tables.bookings.find((r) => r.id === args._booking_id);
+      if (!b) return { data: { ok: false, reason: "not_found" }, error: null };
+      if (b.status === "cancelada") return { data: { ok: false, reason: "booking_cancelled" }, error: null };
+      const existing = tables.payment_requests.find((r) => r.booking_id === b.id && r.environment === args._environment && r.status === "pendiente");
+      if (existing) {
+        if (existing.amount_cents === args._amount_cents && existing.concept === args._concept && existing.purpose === args._purpose) {
+          return { data: { ok: true, reused: true, request: existing }, error: null };
+        }
+        return { data: { ok: false, reason: existing.stripe_session_id ? "checkout_review_required" : "existing_pending" }, error: null };
+      }
+      writes.push("insert:payment_requests");
+      const request = {
+        id: crypto.randomUUID(), token: `tok-${crypto.randomUUID()}`, booking_id: b.id,
+        amount_cents: args._amount_cents, concept: args._concept, customer_email: args._customer_email,
+        environment: args._environment, purpose: args._purpose, kind: "manual", currency: "eur",
+        status: "pendiente", expires_at: "2027-05-15T00:00:00Z",
+      };
+      tables.payment_requests.push(request);
+      return { data: { ok: true, reused: false, request }, error: null };
+    },
     from(table: string) {
       const rows = () => (tables[table] ??= []);
       const filters: [string, unknown][] = [];
@@ -130,7 +152,7 @@ Deno.test("server rejects invalid intents before creating anything", async () =>
     [{ bookings: [booking({ preferred_date: null })] }, {}, 409],
     [{ bookings: [booking({ preferred_date: "2027-04-01" })] }, {}, 409],
     [{ bookings: [booking()], activity_event_bookings: [{ id: "l", booking_id: BID }] }, {}, 409],
-    [{ bookings: [booking()], payment_requests: [{ id: "old", booking_id: BID, kind: "senal", status: "pagado" }] }, {}, 409],
+    [{ bookings: [booking()], payment_requests: [{ id: "old", booking_id: BID, kind: "senal", status: "pagado", environment: "sandbox" }] }, {}, 409],
     [{ bookings: [booking()] }, { sendEmail: false }, 409],
     [{ bookings: [booking()] }, { purpose: "inventado" }, 400],
   ];
@@ -144,16 +166,27 @@ Deno.test("server rejects invalid intents before creating anything", async () =>
   assertEquals(unauth.status, 401);
 });
 
-Deno.test("reuse keeps previous generic notification and sends confirmation once with its own key", async () => {
+Deno.test("an equivalent request is reused and its confirmation is sent once", async () => {
+  const db = memoryDb({ bookings: [booking()] });
+  const send = mockSend("enviado");
+  await handleCreatePaymentLink(request(true), { db, send: send.fn, now: () => NOW });
+  const original = { ...db.tables.notification_log[0] };
+  const second = await handleCreatePaymentLink(request(true), { db, send: send.fn, now: () => NOW });
+  assertEquals((await second.json()).reused, true);
+  assertEquals(db.tables.payment_requests.length, 1);
+  assertEquals(db.tables.notification_log.length, 1);
+  assertEquals(db.tables.notification_log[0], original);
+});
+
+Deno.test("a generic link is not silently converted into a deposit confirmation", async () => {
   const db = memoryDb({ bookings: [booking()] });
   const send = mockSend("enviado");
   await handleCreatePaymentLink(request(false), { db, send: send.fn, now: () => NOW });
-  const generic = { ...db.tables.notification_log[0] };
-  await handleCreatePaymentLink(request(true), { db, send: send.fn, now: () => NOW });
-  await handleCreatePaymentLink(request(true), { db, send: send.fn, now: () => NOW });
+  const response = await handleCreatePaymentLink(request(true), { db, send: send.fn, now: () => NOW });
+  assertEquals(response.status, 409);
+  assertEquals((await response.json()).error, "existing_pending");
   assertEquals(db.tables.payment_requests.length, 1);
-  assertEquals(db.tables.notification_log.length, 2);
-  assertEquals(db.tables.notification_log[0], generic);
+  assertEquals(db.tables.payment_requests[0].purpose, "generic");
 });
 
 Deno.test("evidence matcher requires exact payment, booking, recipient, date and amount", () => {
@@ -178,7 +211,14 @@ Deno.test("confirmación de actividad sin email se prepara para el teléfono por
   assert(res.whatsapp.message.includes("https://naturalezasinlimites.es/pago/"));
   assert(res.whatsapp.url.startsWith("https://wa.me/34685609542?text="));
   assertEquals(db.tables.payment_requests.length, 1);
-  assertEquals(db.tables.bookings[0].status, "pendiente_pago");
+  assertEquals(db.tables.bookings[0].status, "contactada");
+});
+
+Deno.test("crear o reenviar nunca degrada una reserva confirmada", async () => {
+  const db = memoryDb({ bookings: [booking({ status: "confirmada" })] });
+  const response = await handleCreatePaymentLink(request(false), { db, send: mockSend("enviado").fn, now: () => NOW });
+  assertEquals(response.status, 200);
+  assertEquals(db.tables.bookings[0].status, "confirmada");
 });
 
 Deno.test("sin email y sin teléfono la confirmación se rechaza sin crear cobro", async () => {

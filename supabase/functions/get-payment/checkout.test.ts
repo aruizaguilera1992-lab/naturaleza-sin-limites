@@ -9,7 +9,7 @@ const deposit = (o = {}): CheckoutInput => ({
 
 // Simula la RPC: la primera llamada persiste expires_at; las siguientes lo reutilizan.
 function fakeDb(opts: { holdState?: () => string; recordError?: boolean } = {}) {
-  const calls = { prepare: 0, create: [] as { params: any; key: string }[], expired: [] as string[], lastError: [] as string[] };
+  const calls = { prepare: 0, prepareManual: 0, create: [] as { params: any; key: string }[], expired: [] as string[], lastError: [] as string[] };
   let persisted: number | null = null;
   const deps: CheckoutDeps = {
     rpc: async (name, args) => {
@@ -19,6 +19,10 @@ function fakeDb(opts: { holdState?: () => string; recordError?: boolean } = {}) 
         if (s !== "ok") return { data: { ok: false, reason: s }, error: null };
         if (persisted === null) persisted = T0 + 1860 + calls.prepare * 0; // fijado en la 1.ª llamada
         return { data: { ok: true, expires_at: persisted, hold_expires_at: persisted + 300 }, error: null };
+      }
+      if (name === "prepare_manual_checkout") {
+        calls.prepareManual++;
+        return { data: { ok: true }, error: null };
       }
       if (name === "record_checkout_session") {
         return opts.recordError ? { data: null, error: { message: "db down" } } : { data: { ok: true }, error: null };
@@ -101,13 +105,25 @@ Deno.test("error de la RPC: server_error sin sesión", async () => {
   assertEquals(calls.create.length, 0);
 });
 
-Deno.test("cobro manual del admin: sin RPC de bloqueo, sin expires_at, clave estable", async () => {
+Deno.test("cobro manual del admin: validación bloqueada, sin expires_at, clave estable", async () => {
   const { deps, calls } = fakeDb();
   const r = await openCheckout(deps, deposit({ kind: "manual" }));
   assert(r.ok);
   assertEquals(calls.prepare, 0);
+  assertEquals(calls.prepareManual, 1);
   assertEquals("expires_at" in calls.create[0].params, false);
   assertEquals(calls.create[0].key, "pr_p1_g0_2100_eur_ff_0_v4");
+});
+
+Deno.test("cobro manual obsoleto en la validación final: no crea Checkout", async () => {
+  const { deps, calls } = fakeDb();
+  const originalRpc = deps.rpc;
+  deps.rpc = async (name, args) => name === "prepare_manual_checkout"
+    ? { data: { ok: false, reason: "superseded_by_payment" }, error: null }
+    : originalRpc(name, args);
+  const r = await openCheckout(deps, deposit({ kind: "manual" }));
+  assertEquals(r, { ok: false, status: 409, error: "superseded_by_payment" });
+  assertEquals(calls.create.length, 0);
 });
 
 import { assessReusableSession } from "./checkout.ts";

@@ -62,6 +62,15 @@ export async function openCheckout(deps: CheckoutDeps, input: CheckoutInput): Pr
         expiresAt + WEBHOOK_MARGIN_SECONDS > holdExpiresAt) {
       return { ok: false, status: 409, error: "unavailable", holdReleased: true };
     }
+  } else {
+    // Manual links are checked again under the booking/request locks immediately
+    // before creating Checkout, not only during the earlier public status read.
+    const { data, error } = await deps.rpc("prepare_manual_checkout", {
+      _token: pr.token,
+      _generation: generation,
+    });
+    if (error) return { ok: false, status: 500, error: "server_error" };
+    if (!data?.ok) return { ok: false, status: 409, error: String(data?.reason ?? "unavailable") };
   }
 
   const params: Record<string, unknown> = {

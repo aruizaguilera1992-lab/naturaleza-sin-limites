@@ -5,7 +5,7 @@ import { reliableEmailMoney, type BookingEmailData } from "./bookingEmail.ts";
 const validPeople = (v: unknown) => Number.isInteger(Number(v)) && Number(v) > 0;
 
 // Read-only presentation enrichment. Missing sources omit economics, never block or alter payment processing.
-export async function readBookingEmailContext(db: any, bookingId: string | null, payment?: { id: string; amount_cents: number; currency?: string }, received = false, adminSignalEmail = false, options: { depositConfirmationDate?: string } = {}): Promise<Partial<BookingEmailData>> {
+export async function readBookingEmailContext(db: any, bookingId: string | null, payment?: { id: string; amount_cents: number; currency?: string; environment?: string }, received = false, adminSignalEmail = false, options: { depositConfirmationDate?: string } = {}): Promise<Partial<BookingEmailData>> {
   try {
   if (!bookingId) return payment ? { money: { paymentCents: payment.amount_cents, currency: payment.currency } } : {};
   const { data: booking, error } = await db.from("bookings").select("activity, preferred_date, number_of_people, name, email, phone, discount_percent, discount_cents, status").eq("id", bookingId).maybeSingle();
@@ -15,7 +15,9 @@ export async function readBookingEmailContext(db: any, bookingId: string | null,
   const context: Partial<BookingEmailData> = { activity: booking.activity, date: event?.starts_at ?? booking.preferred_date, people: booking.number_of_people, name: booking.name, email: booking.email, phone: booking.phone, scheduled: Boolean(link), whatsappGroup: event?.whatsapp_group_url ?? null };
   context.bookingDateConfirmed = received && !link && Boolean(booking.preferred_date) && booking.status !== "cancelada";
   if (!payment) return context;
-  const { data: rows, error: paymentError } = await db.from("payment_requests").select("id, kind, amount_cents, total_cents, status").eq("booking_id", bookingId);
+  let paymentQuery = db.from("payment_requests").select("id, kind, amount_cents, total_cents, status").eq("booking_id", bookingId);
+  if (payment.environment) paymentQuery = paymentQuery.eq("environment", payment.environment);
+  const { data: rows, error: paymentError } = await paymentQuery;
   if (paymentError || !rows) return { ...context, money: { paymentCents: payment.amount_cents, currency: payment.currency } };
   // Snapshot for the atomic notification intent: this event's validated payment is included exactly once.
   const payments = rows.map((p: any) => received && p.id === payment.id ? { ...p, status: "pagado" } : p);
