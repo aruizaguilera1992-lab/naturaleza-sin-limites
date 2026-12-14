@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerBookingTimestamp, formatCustomerBookingDate, isUpcomingCustomerBooking } from "./customerAccount";
+import { customerBookingTimestamp, customerPaymentBlockReason, formatCustomerBookingDate, isUpcomingCustomerBooking, type CustomerBooking } from "./customerAccount";
 
 describe("clasificación de reservas del cliente", () => {
   it("mantiene una salida de hoy en próximas y separa canceladas e históricas", () => {
@@ -16,5 +16,17 @@ describe("clasificación de reservas del cliente", () => {
     expect(date.getMonth()).toBe(11);
     expect(date.getDate()).toBe(20);
     expect(formatCustomerBookingDate(null)).toBe("Fecha a acordar");
+  });
+
+  const summary = { priceReliable: true, reviewRequired: false, economicState: "parcial", balanceCents: 6300 } as CustomerBooking["summary"];
+  it.each([
+    ["cancelada", summary, "booking_cancelled"],
+    ["incidencia_plazas", summary, "seat_incident"],
+    ["confirmada", { ...summary, reviewRequired: true }, "review_required"],
+    ["confirmada", { ...summary, priceReliable: false }, "price_unconfirmed"],
+    ["confirmada", { ...summary, balanceCents: 0 }, "no_balance"],
+    ["confirmada", summary, null],
+  ] as const)("aplica la regla de pago para %s", (status, economic, expected) => {
+    expect(customerPaymentBlockReason({ status, summary: economic })).toBe(expected);
   });
 });

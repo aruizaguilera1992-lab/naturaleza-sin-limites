@@ -1,5 +1,12 @@
 # Roadmap
 
+## Correcciones Sprint 3 antes de integrar (14/12/2026)
+- [x] Migraciones aditivas 0061–0063: fechas ISO/date reales, elegibilidad de pago, email verificado en helpers, entornos, solicitudes simultáneas seguras y señal privada legítima.
+- [x] Mi cuenta: bloquear canceladas, incidencias, revisiones, saldos cero y precios no fiables; conservar señales iniciales válidas.
+- [x] Contactos: confirmación explícita con solicitante y destino, solicitudes visibles desde el listado y sin pendientes de titulares desvinculados.
+- [x] Salida/privada con date, sin fecha, saldos, estados, dos clientes y admin: 20 pruebas específicas y 4 SQL en verde; 376 pruebas del proyecto, tipos y build correctos. Sin filas temporales ni acciones externas.
+- [x] AgendaAventuras.test.tsx restaurado exactamente a la base del borrador. Fallo previo separado: espera «Abrir en Google/Apple Maps», mientras la ficha actual ofrece «Cómo llegar»; no se modificó en esta corrección.
+
 ## Sprint 3 · Perfiles y área personal de clientes (14/12/2026)
 - [x] Perfil voluntario y acceso de cliente con retorno a Mi cuenta, sin cambiar invitados ni administración.
 - [x] Solicitud de vinculación, aprobación/denegación, conflictos y revocación desde Contactos; una cuenta por contacto y viceversa.

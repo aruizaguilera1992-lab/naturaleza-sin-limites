@@ -428,6 +428,27 @@
       "when": 1797285722177,
       "tag": "0060_sprint3_revoke_direct_customer_table_access",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797285905473,
+      "tag": "0061_sprint3_customer_dates_and_payment_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797285967171,
+      "tag": "0062_sprint3_pending_links_admin_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797286033339,
+      "tag": "0063_sprint3_preserve_private_initial_deposit",
+      "breakpoints": true
     }
   ]
 }

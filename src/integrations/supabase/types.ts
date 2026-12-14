@@ -1612,6 +1612,7 @@ export type Database = {
         Args: { _participant: Json; _rgpd: boolean; _token: string }
         Returns: Json
       }
+      admin_customer_link_pending_count: { Args: never; Returns: number }
       admin_decide_customer_link: {
         Args: { _approve: boolean; _contact_id: string; _request_id: string }
         Returns: Json
@@ -1688,6 +1689,10 @@ export type Database = {
           _purpose?: string
         }
         Returns: Json
+      }
+      customer_booking_payment_block: {
+        Args: { _booking_id: string; _environment: string }
+        Returns: string
       }
       customer_can_access_booking: {
         Args: { _booking_id: string }

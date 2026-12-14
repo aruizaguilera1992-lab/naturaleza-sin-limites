@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Loader2, Link2, ShieldCheck, Unlink, UserRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -31,11 +32,13 @@ type AccountData = {
 const EMPTY: AccountData = { linked: null, latest: null, pendingRequests: [], paymentRequests: [] };
 const STATE_LABEL: Record<string, string> = { pendiente: "Pendiente", vinculada: "Vinculada", denegada: "Denegada", desvinculada: "Desvinculada" };
 
-export function ContactCustomerAccount({ contactId, contactHasEmail }: { contactId: string; contactHasEmail: boolean }) {
+export function ContactCustomerAccount({ contactId, contactHasEmail, contactName, contactEmail, contactPhone, onChanged }: { contactId: string; contactHasEmail: boolean; contactName: string; contactEmail?: string | null; contactPhone?: string | null; onChanged?: () => void }) {
   const { toast } = useToast();
   const [data, setData] = useState<AccountData>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [approval, setApproval] = useState<PendingRequest | null>(null);
+  const [identityChecked, setIdentityChecked] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -63,9 +66,13 @@ export function ContactCustomerAccount({ contactId, contactHasEmail }: { contact
           : code === "link_conflict" ? "Otra gestión acaba de crear un vínculo. Recarga y comprueba el estado."
             : "No se pudo completar la gestión. No se ha cambiado ningún acceso.";
       toast({ title: "Vinculación no realizada", description, variant: "destructive" });
-    } else toast({ title: approve ? "Cuenta vinculada" : "Solicitud denegada", description: approve ? "El titular ya puede ver las reservas firmemente vinculadas a este contacto." : "No se ha concedido acceso." });
+    } else {
+      toast({ title: approve ? "Cuenta vinculada" : "Solicitud denegada", description: approve ? "El titular ya puede ver las reservas firmemente vinculadas a este contacto." : "No se ha concedido acceso." });
+      if (approve) setApproval(null);
+    }
     setBusy(null);
     await load();
+    onChanged?.();
   };
 
   const revoke = async () => {
@@ -76,6 +83,7 @@ export function ContactCustomerAccount({ contactId, contactHasEmail }: { contact
     toast({ title: ok ? "Cuenta desvinculada" : "No se pudo desvincular", description: ok ? "El acceso del cliente ya está revocado. Los históricos permanecen intactos." : "Inténtalo de nuevo.", variant: ok ? undefined : "destructive" });
     setBusy(null);
     await load();
+    onChanged?.();
   };
 
   const resolvePayment = async (requestId: string) => {
@@ -84,9 +92,11 @@ export function ContactCustomerAccount({ contactId, contactHasEmail }: { contact
     toast({ title: error ? "No se pudo marcar" : "Solicitud marcada como atendida", variant: error ? "destructive" : undefined });
     setBusy(null);
     await load();
+    onChanged?.();
   };
 
   return (
+    <>
     <section aria-labelledby="customer-account" className="rounded-lg border border-border bg-background/40 p-4">
       <div className="flex items-start gap-3">
         <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
@@ -119,7 +129,7 @@ export function ContactCustomerAccount({ contactId, contactHasEmail }: { contact
                     <p className="mt-1 break-all text-sm text-muted-foreground">{request.email}{request.requestedPhone ? ` · ${request.requestedPhone}` : ""}</p>
                     <p className="mt-1 text-xs text-muted-foreground">Solicitada el {new Date(request.createdAt).toLocaleString("es-ES")}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <Button size="sm" className="gap-2" disabled={busy !== null || Boolean(data.linked)} onClick={() => void decide(request.requestId, true)}><Link2 className="h-4 w-4" />Vincular a este contacto</Button>
+                      <Button size="sm" className="gap-2" disabled={busy !== null || Boolean(data.linked)} onClick={() => { setIdentityChecked(false); setApproval(request); }}><Link2 className="h-4 w-4" />Revisar identidad y vincular</Button>
                       <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void decide(request.requestId, false)}>Denegar</Button>
                     </div>
                   </li>
@@ -138,5 +148,20 @@ export function ContactCustomerAccount({ contactId, contactHasEmail }: { contact
         </div>
       )}
     </section>
+    <Dialog open={approval !== null} onOpenChange={(open) => { if (!open && busy === null) setApproval(null); }}>
+      <DialogContent className="max-w-2xl border-border bg-card text-foreground">
+        <DialogHeader>
+          <DialogTitle>Confirmar identidad antes de vincular</DialogTitle>
+          <DialogDescription>Compara al solicitante identificado con el contacto de destino. Esta acción no se basa en coincidencias automáticas.</DialogDescription>
+        </DialogHeader>
+        {approval && <div className="grid gap-3 sm:grid-cols-2">
+          <section className="rounded-lg border border-border bg-background/50 p-4"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Contacto de destino</h3><p className="mt-2 font-medium text-foreground">{contactName}</p><p className="mt-1 break-all text-sm text-muted-foreground">{contactEmail || "Sin email registrado"}</p><p className="mt-1 text-sm text-muted-foreground">{contactPhone || "Sin teléfono registrado"}</p></section>
+          <section className="rounded-lg border border-primary/40 bg-primary/5 p-4"><h3 className="text-xs font-semibold uppercase tracking-wide text-primary">Solicitante identificado</h3><p className="mt-2 font-medium text-foreground">{approval.requestedName}</p><p className="mt-1 break-all text-sm text-muted-foreground">{approval.email}</p><p className="mt-1 text-sm text-muted-foreground">{approval.requestedPhone || "Sin teléfono declarado"}</p></section>
+        </div>}
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm text-foreground"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={identityChecked} onChange={(event) => setIdentityChecked(event.target.checked)} />He comprobado por un canal fiable que este solicitante es el titular del contacto de destino.</label>
+        <DialogFooter className="gap-2 sm:space-x-0"><Button variant="outline" disabled={busy !== null} onClick={() => setApproval(null)}>Cancelar</Button><Button className="gap-2" disabled={!identityChecked || busy !== null} onClick={() => approval && void decide(approval.requestId, true)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}Confirmar identidad y vincular</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

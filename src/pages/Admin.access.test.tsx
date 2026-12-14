@@ -1,4 +1,4 @@
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
@@ -54,4 +54,22 @@ it("legacy confirmed booking with paid seat error is actionable, filtered and ne
   expect(await screen.findByRole("region", { name: "Detalle de la reserva de Persona ficticia" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Cobros" })).toBeInTheDocument();
   expect(screen.queryByText("Confirmada", { exact: true })).not.toBeInTheDocument();
+});
+
+it("muestra las vinculaciones pendientes desde Contactos sin abrir fichas", async () => {
+  api.getUser.mockResolvedValue({ data: { user: { id: "fixture" } }, error: null });
+  api.getSession.mockResolvedValue({ data: { session: { user: { id: "fixture" } } } });
+  api.from.mockImplementation((table: string) => {
+    const data = table === "user_roles" ? [{ role: "admin" }] : [];
+    return { select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return this; }, gte() { return this; },
+      then(resolve: (value: unknown) => unknown) { return Promise.resolve({ data, error: null }).then(resolve); } };
+  });
+  api.rpc.mockImplementation(async (name: string) => ({ data: name === "admin_customer_link_pending_count" ? 2 : null, error: null }));
+  mount();
+  const navigation = await screen.findByRole("navigation", { name: "Secciones del panel" });
+  const contacts = within(navigation).getByRole("button", { name: /Contactos/ });
+  expect(contacts).toHaveTextContent("2");
+  fireEvent.click(contacts);
+  expect(await screen.findByText("2 solicitud(es) de vinculación pendientes de revisar.")).toBeInTheDocument();
+  expect(api.rpc).toHaveBeenCalledWith("admin_customer_link_pending_count");
 });

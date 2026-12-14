@@ -157,7 +157,7 @@ it("permite consultar la logística y el recorrido sin perder el enlace de reser
   expect(within(sheet).getByRole("link", { name: /Reservar plaza/ })).toHaveAttribute("href", "/reservar/espeleologia/cueva-de-la-higuera?evento=evt-1");
 });
 
-it("ofrece cómo llegar sin inventar un enlace de Apple Maps para un punto impreciso", async () => {
+it("permite desplegar el punto de encuentro y abrir los dos mapas", async () => {
   renderAgenda();
   fireEvent.click(
     screen.getByRole("button", {
@@ -168,9 +168,12 @@ it("ofrece cómo llegar sin inventar un enlace de Apple Maps para un punto impre
 
   fireEvent.click(within(sheet).getByRole("button", { name: "Punto de encuentro" }));
   expect(within(sheet).getByText("Archidona, Málaga")).toBeInTheDocument();
-  const directions = within(sheet).getByRole("link", { name: "Cómo llegar" });
-  expect(directions).toHaveAttribute("href", expect.stringContaining("google.com/maps"));
-  expect(within(sheet).queryByRole("link", { name: /Apple Maps/ })).toBeNull();
+  const g = within(sheet).getByRole("link", { name: /Abrir en Google Maps/ });
+  expect(g).toHaveAttribute("href", expect.stringContaining("google.com/maps"));
+  const a = within(sheet).getByRole("link", { name: /Abrir en Apple Maps/ });
+  expect(a).toHaveAttribute("href", expect.stringContaining("maps.apple.com"));
+
+
 });
 
 it("muestra las dudas plegadas y amplía cada pregunta al pulsarla", async () => {

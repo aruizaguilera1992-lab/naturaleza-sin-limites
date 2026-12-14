@@ -49,6 +49,26 @@ export const CUSTOMER_BOOKING_STATUS: Record<string, string> = {
   cancelada: "Cancelada",
 };
 
+export type CustomerPaymentBlock = "booking_cancelled" | "seat_incident" | "review_required" | "price_unconfirmed" | "no_balance";
+
+export function customerPaymentBlockReason(booking: Pick<CustomerBooking, "status" | "summary">): CustomerPaymentBlock | null {
+  if (booking.status === "cancelada") return "booking_cancelled";
+  if (booking.status === "incidencia_plazas") return "seat_incident";
+  const summary = booking.summary;
+  if (!summary?.priceReliable) return "price_unconfirmed";
+  if (summary.reviewRequired || summary.economicState === "revisar") return "review_required";
+  if (summary.balanceCents === null || summary.balanceCents <= 0) return "no_balance";
+  return null;
+}
+
+export const CUSTOMER_PAYMENT_BLOCK_COPY: Record<CustomerPaymentBlock, string> = {
+  booking_cancelled: "Esta reserva está cancelada: no se puede pagar ni solicitar otro enlace.",
+  seat_incident: "Estamos revisando las plazas: no realices otro pago ni solicites otro enlace.",
+  review_required: "Estamos revisando el importe: no realices otro pago ni solicites otro enlace.",
+  price_unconfirmed: "El precio todavía no está confirmado: no se puede pagar ni solicitar otro enlace.",
+  no_balance: "Esta reserva no tiene saldo pendiente.",
+};
+
 export function customerBookingTimestamp(value: string | null): number | null {
   if (!value) return null;
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);

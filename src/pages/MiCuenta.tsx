@@ -14,7 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { getStripeEnvironment } from "@/lib/stripe";
 import { formatPaymentAmount, type PaymentEnvironment } from "@/lib/bookingPayments";
-import { CUSTOMER_BOOKING_STATUS, CUSTOMER_INTERESTS, formatCustomerBookingDate, isUpcomingCustomerBooking, type CustomerAccount, type CustomerBooking } from "@/lib/customerAccount";
+import { CUSTOMER_BOOKING_STATUS, CUSTOMER_INTERESTS, CUSTOMER_PAYMENT_BLOCK_COPY, customerPaymentBlockReason, formatCustomerBookingDate, isUpcomingCustomerBooking, type CustomerAccount, type CustomerBooking } from "@/lib/customerAccount";
 
 const LINK_COPY: Record<string, { title: string; body: string }> = {
   sin_solicitud: { title: "Vincula tu historial", body: "Si ya has contactado o reservado, puedes pedir la vinculación. Antonio comprobará tu identidad antes de darte acceso; no se hace por coincidencias automáticas." },
@@ -133,7 +133,11 @@ export default function MiCuenta() {
   };
 
   const requestPayment = async (booking: CustomerBooking) => {
-    if (!environment) return;
+    const block = customerPaymentBlockReason(booking);
+    if (!environment || block || paymentBusy) {
+      if (block) toast({ title: "Pago no disponible", description: CUSTOMER_PAYMENT_BLOCK_COPY[block], variant: "destructive" });
+      return;
+    }
     setPaymentBusy(booking.id);
     const { data, error: requestError } = await supabase.rpc("request_customer_payment_link", { _booking_id: booking.id, _environment: environment });
     const ok = !requestError && data && typeof data === "object" && "ok" in data && data.ok === true;
@@ -204,9 +208,37 @@ export default function MiCuenta() {
 }
 
 function BookingSection({ title, icon, bookings, empty, environment, paymentBusy, onRequestPayment }: { title: string; icon: React.ReactNode; bookings: CustomerBooking[]; empty: string; environment: PaymentEnvironment | null; paymentBusy: string | null; onRequestPayment: (booking: CustomerBooking) => Promise<void> }) {
-  return <section aria-label={title}><div className="mb-4 flex items-center gap-3">{icon}<h2 className="font-heading text-2xl text-foreground">{title}</h2><Badge variant="outline">{bookings.length}</Badge></div>{bookings.length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-sm leading-relaxed text-muted-foreground">{empty}</p> : <ul className="space-y-4">{bookings.map((booking) => {
-    const summary = booking.summary;
-    const balance = summary?.balanceCents;
-    return <li key={booking.id} className="rounded-xl border border-border bg-card p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-heading text-lg text-foreground">{booking.activity}</h3><p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="h-4 w-4 shrink-0 text-primary" />{formatCustomerBookingDate(booking.date)}</p><p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><Users className="h-4 w-4 shrink-0 text-primary" />{booking.people ?? summary?.participants ?? "—"} plaza(s)</p></div><Badge variant={booking.status === "confirmada" ? "default" : "outline"}>{CUSTOMER_BOOKING_STATUS[booking.status] ?? booking.status}</Badge></div><dl className="mt-5 grid grid-cols-3 gap-2 border-y border-border py-4 text-sm"><div><dt className="text-xs text-muted-foreground">Neto</dt><dd className="mt-1 font-semibold text-foreground">{summary?.totalCents === null || !summary ? "A confirmar" : formatPaymentAmount(summary.totalCents, summary.currency)}</dd></div><div><dt className="text-xs text-muted-foreground">Pagado</dt><dd className="mt-1 font-semibold text-foreground">{summary ? formatPaymentAmount(summary.paidCents, summary.currency) : "—"}</dd></div><div><dt className="text-xs text-muted-foreground">Saldo</dt><dd className="mt-1 font-semibold text-primary">{!summary || balance === null ? "En revisión" : balance < 0 ? "En revisión" : formatPaymentAmount(balance, summary.currency)}</dd></div></dl>{environment === "sandbox" && <p className="mt-3 text-xs text-muted-foreground">Importes del entorno de pruebas; no se mezclan con el entorno real.</p>}{summary?.reviewRequired && <p className="mt-3 text-sm text-muted-foreground">Estamos revisando el importe. No realices otro pago.</p>}<div className="mt-4 flex flex-col gap-2 sm:flex-row">{booking.payment && !summary?.reviewRequired && (balance === null || balance > 0) ? <Button asChild className="gap-2"><Link to={`/pago/${booking.payment.token}`}><CreditCard className="h-4 w-4" />Ir al pago · {formatPaymentAmount(booking.payment.amountCents, booking.payment.currency)}</Link></Button> : balance !== 0 && !summary?.reviewRequired && <Button variant="outline" disabled={!environment || paymentBusy === booking.id} onClick={() => void onRequestPayment(booking)}>{paymentBusy === booking.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}Solicitar enlace de pago</Button>}<Button asChild variant="ghost"><Link to="/calendario"><CheckCircle2 className="mr-2 h-4 w-4" />Consultar otra salida</Link></Button></div>{!booking.payment && balance !== 0 && !summary?.reviewRequired && <p className="mt-2 text-xs text-muted-foreground">No hay un enlace vigente propio disponible. Solicitarlo no crea ningún cargo.</p>}</li>;
-  })}</ul>}</section>;
+  return (
+    <section aria-label={title}>
+      <div className="mb-4 flex items-center gap-3">{icon}<h2 className="font-heading text-2xl text-foreground">{title}</h2><Badge variant="outline">{bookings.length}</Badge></div>
+      {bookings.length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-sm leading-relaxed text-muted-foreground">{empty}</p> : (
+        <ul className="space-y-4">{bookings.map((booking) => {
+          const summary = booking.summary;
+          const balance = summary?.balanceCents;
+          const paymentBlock = customerPaymentBlockReason(booking);
+          const ownCurrentPayment = booking.payment?.environment === environment ? booking.payment : null;
+          return (
+            <li key={booking.id} className="rounded-xl border border-border bg-card p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><h3 className="font-heading text-lg text-foreground">{booking.activity}</h3><p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="h-4 w-4 shrink-0 text-primary" />{formatCustomerBookingDate(booking.date)}</p><p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><Users className="h-4 w-4 shrink-0 text-primary" />{booking.people ?? summary?.participants ?? "—"} plaza(s)</p></div>
+                <Badge variant={booking.status === "confirmada" ? "default" : "outline"}>{CUSTOMER_BOOKING_STATUS[booking.status] ?? booking.status}</Badge>
+              </div>
+              <dl className="mt-5 grid grid-cols-3 gap-2 border-y border-border py-4 text-sm">
+                <div><dt className="text-xs text-muted-foreground">Neto</dt><dd className="mt-1 font-semibold text-foreground">{summary?.totalCents === null || !summary ? "A confirmar" : formatPaymentAmount(summary.totalCents, summary.currency)}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Pagado</dt><dd className="mt-1 font-semibold text-foreground">{summary ? formatPaymentAmount(summary.paidCents, summary.currency) : "—"}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Saldo</dt><dd className="mt-1 font-semibold text-primary">{!summary || balance === null || balance < 0 ? "En revisión" : formatPaymentAmount(balance, summary.currency)}</dd></div>
+              </dl>
+              {environment === "sandbox" && <p className="mt-3 text-xs text-muted-foreground">Importes del entorno de pruebas; no se mezclan con el entorno real.</p>}
+              {paymentBlock && <p role="note" className="mt-3 text-sm text-muted-foreground">{CUSTOMER_PAYMENT_BLOCK_COPY[paymentBlock]}</p>}
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                {ownCurrentPayment && !paymentBlock ? <Button asChild className="gap-2"><Link to={`/pago/${ownCurrentPayment.token}`}><CreditCard className="h-4 w-4" />Ir al pago · {formatPaymentAmount(ownCurrentPayment.amountCents, ownCurrentPayment.currency)}</Link></Button> : !paymentBlock && <Button variant="outline" disabled={!environment || paymentBusy !== null} onClick={() => void onRequestPayment(booking)}>{paymentBusy === booking.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}Solicitar enlace de pago</Button>}
+                <Button asChild variant="ghost"><Link to="/calendario"><CheckCircle2 className="mr-2 h-4 w-4" />Consultar otra salida</Link></Button>
+              </div>
+              {!ownCurrentPayment && !paymentBlock && <p className="mt-2 text-xs text-muted-foreground">No hay un enlace vigente propio disponible. Solicitarlo no crea ningún cargo.</p>}
+            </li>
+          );
+        })}</ul>
+      )}
+    </section>
+  );
 }

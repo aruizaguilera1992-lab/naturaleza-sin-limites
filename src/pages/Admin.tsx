@@ -583,6 +583,7 @@ export default function Admin() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [pendingCustomerLinks, setPendingCustomerLinks] = useState(0);
   const [crmTick, setCrmTick] = useState(0);
   const onCrmSaved = () => { setCrmTick((t) => t + 1); loadData(); };
   const [payments, setPayments] = useState<PaymentRequest[]>([]);
@@ -616,7 +617,7 @@ export default function Admin() {
     try { environment = getStripeEnvironment(); } catch { /* el panel puede consultar reservas sin configurar cobros */ }
     setPaymentEnvironment(environment);
 
-    const [b, c, p, n] = await Promise.all([
+    const [b, c, p, n, customerLinkCount] = await Promise.all([
       supabase.from("bookings").select("*").order("created_at", { ascending: false }),
       supabase.from("contact_submissions").select("*").order("created_at", { ascending: false }),
       supabase.from("payment_requests").select("*").order("created_at", { ascending: false }),
@@ -625,8 +626,10 @@ export default function Admin() {
         .select("id, kind, recipient, subject, status, error, attempts, created_at")
         .order("created_at", { ascending: false })
         .limit(100),
+      supabase.rpc("admin_customer_link_pending_count"),
     ]);
-    let failed = !!(b.error || c.error || p.error || n.error);
+    let failed = !!(b.error || c.error || p.error || n.error || customerLinkCount.error);
+    setPendingCustomerLinks(typeof customerLinkCount.data === "number" ? customerLinkCount.data : 0);
     const paymentRows = (p.data ?? []) as PaymentRequest[];
     const bookingRows = (b.data ?? []) as Booking[];
     if (b.data) {
@@ -856,7 +859,7 @@ export default function Admin() {
   const NAV: { id: AdminTab; label: string; subtitle: string; icon: typeof Home; count?: number; heading?: string }[] = [
     { id: "overview", label: "Resumen", subtitle: "Lo pendiente de hoy, de un vistazo.", icon: Home },
     { id: "bookings", label: "Reservas", subtitle: "Solicitudes y reservas de actividades.", icon: CalendarCheck, count: newBookings },
-    { id: "contacts", label: "Contactos", subtitle: "Mensajes recibidos desde la web.", icon: Inbox, count: newContacts },
+    { id: "contacts", label: "Contactos", subtitle: pendingCustomerLinks ? `${pendingCustomerLinks} solicitud(es) de vinculación pendientes de revisar.` : "Mensajes recibidos desde la web.", icon: Inbox, count: newContacts + pendingCustomerLinks },
     { id: "agenda", label: "Agenda", heading: "Agenda comercial", subtitle: "Qué requiere atención y cuál es el siguiente paso.", icon: CalendarClock, count: agendaUrgent || undefined },
     { id: "events", label: "Salidas", heading: "Salidas y fichas", subtitle: "Grupo abierto en el calendario o grupo privado con ficha y enlace único.", icon: CalendarDays },
     { id: "catalog", label: "Catálogo", heading: "Catálogo de actividades", subtitle: "Todos los recorridos con su información y fotos propias.", icon: ClipboardList },
@@ -1498,7 +1501,7 @@ export default function Admin() {
                 onSaved={onCrmSaved}
                 ficha={<>
                   <ContactClassificationForm key={`crm-${c.id}`} contact={c as unknown as CrmContact} onSaved={onCrmSaved} />
-                  <ContactCustomerAccount key={`account-${c.id}`} contactId={c.id} contactHasEmail={Boolean(c.email || c.contacto.includes("@"))} />
+                  <ContactCustomerAccount key={`account-${c.id}`} contactId={c.id} contactHasEmail={Boolean(c.email || c.contacto.includes("@"))} contactName={c.nombre} contactEmail={c.email} contactPhone={c.phone} onChanged={onCrmSaved} />
                 </>}
                 seguimiento={<>
                     <ContactFollowUp key={`fu-${c.id}-${c.next_action_at ?? ""}`} contactId={c.id} nextAction={c.next_action ?? null} nextActionAt={c.next_action_at ?? null} refreshKey={crmTick} onSaved={onCrmSaved} />

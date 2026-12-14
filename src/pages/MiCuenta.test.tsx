@@ -13,8 +13,8 @@ vi.mock("@/components/Footer", () => ({ Footer: () => <footer>Pie</footer> }));
 
 const account = { ok: true, email: "titular.local", linkStatus: "vinculada", linkedAt: null, requestedAt: null, profile: { fullName: "Titular propio", phone: "", interests: ["barranquismo"] } };
 const bookings = { ok: true, bookings: [
-  { id: "upcoming", activity: "Salida propia", date: "2099-12-20", people: "1", status: "confirmada", summary: { totalCents: 9000, paidCents: 2700, balanceCents: 6300, currency: "eur", reviewRequired: false }, payment: { token: "own-valid", amountCents: 6300, currency: "eur", environment: "sandbox", expiresAt: "2099-12-01" } },
-  { id: "past", activity: "Salida anterior", date: "2020-01-10", people: "2", status: "confirmada", summary: { totalCents: 18000, paidCents: 5400, balanceCents: 12600, currency: "eur", reviewRequired: false }, payment: null },
+  { id: "upcoming", activity: "Salida propia", date: "2099-12-20", people: "1", status: "confirmada", summary: { totalCents: 9000, paidCents: 2700, balanceCents: 6300, currency: "eur", priceReliable: true, economicState: "parcial", reviewRequired: false }, payment: { token: "own-valid", amountCents: 6300, currency: "eur", environment: "sandbox", expiresAt: "2099-12-01" } },
+  { id: "past", activity: "Salida anterior", date: "2020-01-10", people: "2", status: "confirmada", summary: { totalCents: 18000, paidCents: 5400, balanceCents: 12600, currency: "eur", priceReliable: true, economicState: "parcial", reviewRequired: false }, payment: null },
 ] };
 
 function mount() {
@@ -59,6 +59,24 @@ describe("Mi cuenta", () => {
     fireEvent.click(request);
     await waitFor(() => expect(api.rpc).toHaveBeenCalledWith("request_customer_payment_link", { _booking_id: "past", _environment: "sandbox" }));
     expect(api.rpc).not.toHaveBeenCalledWith("create_or_reuse_payment_request", expect.anything());
+  });
+
+  it("no ofrece pagar ni pedir enlaces en canceladas, incidencias, revisiones, liquidadas o precios no fiables", async () => {
+    api.getUser.mockResolvedValue({ data: { user: { id: "client-a" } }, error: null });
+    const summary = { totalCents: 9000, paidCents: 0, balanceCents: 9000, currency: "eur", priceReliable: true, economicState: "sin_pago", reviewRequired: false };
+    const blocked = [
+      { id: "cancelled", activity: "Cancelada propia", status: "cancelada", summary },
+      { id: "incident", activity: "Incidencia propia", status: "incidencia_plazas", summary },
+      { id: "review", activity: "Revisión propia", status: "confirmada", summary: { ...summary, reviewRequired: true, economicState: "revisar" } },
+      { id: "settled", activity: "Liquidada propia", status: "confirmada", summary: { ...summary, balanceCents: 0, paidCents: 9000, economicState: "liquidada" } },
+      { id: "unreliable", activity: "Precio pendiente propio", status: "confirmada", summary: { ...summary, priceReliable: false, balanceCents: null, totalCents: null, economicState: "revisar", reviewRequired: true } },
+    ].map((booking) => ({ ...booking, date: "2020-01-10", people: "1", payment: { token: `token-${booking.id}`, amountCents: 1000, currency: "eur", environment: "sandbox", expiresAt: "2099-12-01" } }));
+    api.rpc.mockImplementation(async (name: string) => ({ data: name === "get_my_customer_account" ? account : { ok: true, bookings: blocked }, error: null }));
+    mount();
+    expect(await screen.findByText("Cancelada propia")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Ir al pago/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Solicitar enlace de pago" })).not.toBeInTheDocument();
+    expect(api.rpc).not.toHaveBeenCalledWith("request_customer_payment_link", expect.anything());
   });
 
   it("bloquea el área si el correo no está verificado", async () => {
