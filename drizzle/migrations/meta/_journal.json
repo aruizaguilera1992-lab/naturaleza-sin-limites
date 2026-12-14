@@ -400,6 +400,34 @@
       "when": 1797283671634,
       "tag": "0056_sprint2_channel_amount_minimum",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797284997867,
+      "tag": "0057_sprint3_customer_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797285096626,
+      "tag": "0058_sprint3_final_collection_customer_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797285241224,
+      "tag": "0059_sprint3_profile_phone_update",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797285722177,
+      "tag": "0060_sprint3_revoke_direct_customer_table_access",
+      "breakpoints": true
     }
   ]
 }

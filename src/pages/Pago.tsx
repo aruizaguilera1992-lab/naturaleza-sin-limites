@@ -5,6 +5,7 @@ import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe
 import { supabase } from "@/integrations/supabase/client";
 import { getStripe } from "@/lib/stripe";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
+import { AccountInvitation } from "@/components/customer/AccountInvitation";
 import { Button } from "@/components/ui/button";
 import { activityProfiles, getActivityCatalogImage } from "@/data/activityProfiles";
 import { useCatalogForOuting } from "@/hooks/useCatalogForOuting";
@@ -323,6 +324,7 @@ export default function Pago() {
       </dl>
       {payment.reviewRequired && <p className="rounded-lg border border-primary/40 bg-primary/10 p-4 text-sm text-foreground">Estamos revisando los importes de tu reserva. No necesitas realizar otro pago; te contactaremos si hace falta.</p>}
       {confirmed && <><p className="text-foreground">¡Felicidades por contratar Naturaleza Sin Límites! Tu próxima aventura ya tiene fecha.</p><div className="rounded-lg border border-primary/50 bg-primary/10 p-4"><p className="font-heading text-sm font-bold uppercase tracking-wide text-primary">Pasos a seguir</p><p className="mt-1 text-sm text-foreground">Te enviaremos por email o WhatsApp tu dossier: horario, qué necesitas, normas y el registro para el seguro.</p></div></>}
+      <AccountInvitation compact />
       <Button asChild variant="outline" className="w-full"><Link to="/newsletter">Suscribirme a la newsletter</Link></Button>
       <p className="text-sm text-muted-foreground">Suscripción opcional, con consentimiento separado y confirmación por correo.</p>
     </div>);

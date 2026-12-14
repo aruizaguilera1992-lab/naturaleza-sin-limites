@@ -20,6 +20,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
+import { AccountInvitation } from '@/components/customer/AccountInvitation';
 
 const contactSchema = z.object({
   nombre: z.string().trim().min(2, 'El nombre es obligatorio').max(100, 'Máximo 100 caracteres'),
@@ -144,6 +145,7 @@ export function ContactFormSection() {
               Te responderé personalmente en menos de 24 horas.
               Si necesitas una respuesta más rápida, puedes escribirme por WhatsApp.
             </p>
+            <div className="mb-6"><AccountInvitation compact /></div>
             <Button
               variant="outline"
               onClick={() => setIsSubmitted(false)}

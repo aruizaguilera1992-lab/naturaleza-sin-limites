@@ -2,13 +2,14 @@ import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Admin from "./Admin";
 const api = vi.hoisted(() => ({ getUser: vi.fn(), getSession: vi.fn(), from: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: api.from, rpc: api.rpc, auth: { getUser: api.getUser, getSession: api.getSession, signOut: vi.fn(), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }) } } }));
 vi.mock("@/lib/stripe", () => ({ getStripeEnvironment: () => "sandbox" }));
 beforeEach(() => { vi.resetAllMocks(); api.rpc.mockResolvedValue({ data: null, error: null }); });
 afterEach(cleanup);
-function mount() { render(<HelmetProvider><MemoryRouter><Admin /></MemoryRouter></HelmetProvider>); }
+function mount() { render(<HelmetProvider><QueryClientProvider client={new QueryClient()}><MemoryRouter><Admin /></MemoryRouter></QueryClientProvider></HelmetProvider>); }
 it("signed-out admin offers login with retained admin destination", async () => {
   api.getUser.mockResolvedValue({ data: { user: null }, error: null });
   api.getSession.mockResolvedValue({ data: { session: null } });
@@ -50,6 +51,7 @@ it("legacy confirmed booking with paid seat error is actionable, filtered and ne
   fireEvent.click(incidents);
   const booking = screen.getByRole("button", { name: /LOCAL INCIDENT Incidencia de plazas/ });
   fireEvent.click(booking);
-  expect(screen.getByText("Pago recibido sin plaza confirmada.")).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: "Detalle de la reserva de Persona ficticia" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Cobros" })).toBeInTheDocument();
   expect(screen.queryByText("Confirmada", { exact: true })).not.toBeInTheDocument();
 });

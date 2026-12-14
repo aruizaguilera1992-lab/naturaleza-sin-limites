@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Phone } from "lucide-react";
+import { Menu, X, UserRound } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { LOGO_SRC } from "@/lib/site";
@@ -159,8 +159,11 @@ export function Navbar() {
             ))}
           </ul>
 
-          {/* CTA Button */}
-          <div className="hidden lg:flex items-center gap-4">
+          {/* Acceso voluntario de cliente, separado del acceso de gestión. */}
+          <div className="hidden lg:flex items-center gap-2 xl:gap-4">
+            <Link to="/mi-cuenta" aria-label="Mi cuenta" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-2 text-sm font-medium text-foreground/80 transition-all duration-300 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <UserRound className="h-4 w-4" aria-hidden="true" /><span className="hidden xl:inline">Mi cuenta</span>
+            </Link>
             <Button variant="hero" size="default" asChild>
               <Link to="/contacto" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
                 ¡Reserva Ahora!
@@ -232,7 +235,12 @@ export function Navbar() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-6 pt-6 border-t border-border">
+              <div className="mt-6 border-t border-border pt-4">
+                <Link to="/mi-cuenta" onClick={() => setIsMobileMenuOpen(false)} className={`${navItemMobileClass} gap-2`}>
+                  <UserRound className="h-5 w-5 text-primary" aria-hidden="true" />Mi cuenta
+                </Link>
+              </div>
+              <div className="mt-3 pt-3 border-t border-border">
                 <Button variant="hero" size="lg" className="w-full" asChild>
                   <Link
                     to="/contacto"

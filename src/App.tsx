@@ -36,6 +36,7 @@ import Contratar from "./pages/Contratar";
 import Gracias from "./pages/Gracias";
 import ReservarActividad from "./pages/ReservarActividad";
 import MiSuscripcion from "./pages/MiSuscripcion";
+import MiCuenta from "./pages/MiCuenta";
 import ActivityProfilePage from "./pages/ActivityProfilePage";
 import NotFound from "./pages/NotFound";
 import NewsletterAccion from "./pages/NewsletterAccion";
@@ -95,6 +96,7 @@ const App = () => (
             <Route path="/gracias" element={<Gracias />} />
             <Route path="/reservar/:category/:slug" element={<ReservarActividad />} />
             <Route path="/mi-suscripcion/:token" element={<MiSuscripcion />} />
+            <Route path="/mi-cuenta" element={<MiCuenta />} />
             <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
 
             <Route path="*" element={<NotFound />} />

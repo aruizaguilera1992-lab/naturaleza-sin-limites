@@ -16,6 +16,7 @@ import { ContactClassificationForm, ContactCommunicationLog, type CrmContact } f
 import { ContactDetail } from "@/components/admin/contact/ContactDetail";
 import { ContactFollowUp, ContactTimeline } from "@/components/admin/ContactTimeline";
 import { RelatedBookings } from "@/components/admin/contact/RelatedBookings";
+import { ContactCustomerAccount } from "@/components/admin/contact/ContactCustomerAccount";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { contactChannels, mailtoLink, telLink, whatsappLink } from "@/lib/crmContact";
 import { NewContactDialog } from "@/components/admin/NewContactDialog";
@@ -1495,7 +1496,10 @@ export default function Admin() {
                 statusBadge={<StatusBadge status={c.status} />}
                 renderTitle={(n) => <SheetTitle className="font-heading text-2xl text-foreground">{n}</SheetTitle>}
                 onSaved={onCrmSaved}
-                ficha={<ContactClassificationForm key={`crm-${c.id}`} contact={c as unknown as CrmContact} onSaved={onCrmSaved} />}
+                ficha={<>
+                  <ContactClassificationForm key={`crm-${c.id}`} contact={c as unknown as CrmContact} onSaved={onCrmSaved} />
+                  <ContactCustomerAccount key={`account-${c.id}`} contactId={c.id} contactHasEmail={Boolean(c.email || c.contacto.includes("@"))} />
+                </>}
                 seguimiento={<>
                     <ContactFollowUp key={`fu-${c.id}-${c.next_action_at ?? ""}`} contactId={c.id} nextAction={c.next_action ?? null} nextActionAt={c.next_action_at ?? null} refreshKey={crmTick} onSaved={onCrmSaved} />
                     <ContactCommunicationLog key={`log-${c.id}`} contactId={c.id} onSaved={onCrmSaved} />

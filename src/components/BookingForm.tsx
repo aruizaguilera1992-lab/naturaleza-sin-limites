@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AccountInvitation } from '@/components/customer/AccountInvitation';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -93,6 +94,7 @@ const StepTitle = ({ step, children }: { step: string; children: React.ReactNode
 
 export const BookingForm = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [requestSent, setRequestSent] = useState(false);
   const { toast } = useToast();
 
   const form = useForm<BookingFormData>({
@@ -146,6 +148,7 @@ export const BookingForm = () => {
         description: 'Nos pondremos en contacto contigo lo antes posible.',
       });
       form.reset();
+      setRequestSent(true);
     } catch (error) {
       toast({
         title: 'Error al enviar',
@@ -183,6 +186,7 @@ export const BookingForm = () => {
           className="max-w-3xl mx-auto"
         >
           <div className="bg-card/50 backdrop-blur-sm border border-border rounded-2xl p-6 md:p-10 shadow-card">
+            {requestSent && <div className="mb-8"><AccountInvitation compact /></div>}
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-10">
                 {/* Paso 1: Tu aventura */}

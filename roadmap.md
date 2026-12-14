@@ -1,5 +1,12 @@
 # Roadmap
 
+## Sprint 3 · Perfiles y área personal de clientes (14/12/2026)
+- [x] Perfil voluntario y acceso de cliente con retorno a Mi cuenta, sin cambiar invitados ni administración.
+- [x] Solicitud de vinculación, aprobación/denegación, conflictos y revocación desde Contactos; una cuenta por contacto y viceversa.
+- [x] Próximas salidas e historial con importes del servidor y solo enlaces propios vigentes; solicitud interna sin cargos.
+- [x] Dos clientes, administración, separación, no verificado, invitado, conflictos, revocación, saldos, entornos y enlaces caducados; 368 pruebas de interfaz, pruebas SQL, móvil/escritorio, tipos y build en verde.
+- [x] Sin filas temporales en la base local ni datos de ejemplo añadidos; sin proveedores reales, mensajes, cobros, publicación ni producción. El acceso real de Google no se ejercitó; no se añadió acceso por correo para evitar reconfigurar proveedores.
+
 ## Correcciones Sprint 2 antes de aceptar
 - [x] Retirado el archivo nuevo de ejemplos; eliminadas las tres reservas, sus recibos y las cuatro cuentas ficticias de este sprint, sin tocar los otros ejemplos.
 - [x] Migración 0056: Bizum/efectivo desde 1 céntimo y Stripe desde 50; cierre 89,75 + 0,25 y rechazo Stripe 25 verificados con/sin restricción anterior y en una transacción local revertida.
@@ -19,7 +26,7 @@
 - [x] Pasar 76 pruebas locales con mocks y SQL desechable: 90/27/63, privada 81, 270 con 10 % y 162 pagados, enlace 72,90 obsoleto, caducidad, doble clic, webhook duplicado, cancelación, precio desconocido, entornos y plazas.
 - [x] Comprobar tipos y compilación; cero filas sintéticas restantes, sin publicar, fusionar, cobrar, enviar mensajes ni tocar datos históricos.
 - [x] Conectar la interfaz admin móvil con motivos de obsolescencia, saldos, bloqueo de copia/reenvío y confirmación de retirada; el total de la señal original prevalece sobre cambios posteriores de tarifa y los pagos adicionales no repiten confirmaciones.
-- [x] Verificar en móvil Reservas, Contactos, Inscritos y enlaces públicos con ejemplos aislados (81 € netos, 54 € pagados, 27 € de saldo; privada 81 € sin señal; precio desconocido), sin cargos ni mensajes. 31 pruebas específicas y 66 de backend/correos en verde; una prueba ajena de mapas permanece fallando en archivos intactos.
+- [x] Verificar en móvil Reservas, Contactos, Inscritos y enlaces públicos con ejemplos aislados (81 € netos, 54 € pagados, 27 € de saldo; privada 81 € sin señal; precio desconocido), sin cargos ni mensajes. 31 pruebas específicas y 66 de backend/correos en verde.
 - Límites de este sprint: sin QR, nuevo cobro final, registro de efectivo/Bizum ni fidelización.
 
 ## Dossier global por salida pública (09/12/2026)

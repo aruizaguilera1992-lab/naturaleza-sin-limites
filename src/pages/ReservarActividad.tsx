@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getStripeEnvironment } from "@/lib/stripe";
 import { depositIntentId, forgetDepositIntent, savedDepositIntent } from "@/lib/depositIntent";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
+import { AccountInvitation } from "@/components/customer/AccountInvitation";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
@@ -337,6 +338,7 @@ export default function ReservarActividad() {
         <p className="mb-7 max-w-md text-base leading-7 text-muted-foreground">
           Revisaremos la disponibilidad y te enviamos un enlace de pago para confirmar la reserva. ¡Muchas gracias!
         </p>
+        <div className="mb-6 w-full max-w-md"><AccountInvitation compact /></div>
         <Button size="lg" asChild>
           <Link to={`/actividades/${category}/${slug}`}>Volver a la actividad</Link>
         </Button>
