@@ -1,5 +1,13 @@
 # Roadmap
 
+## Sprint 1 · Saldos, estados y enlaces de cobro (14/12/2026)
+- [ ] Unificar en céntimos el total pactado, descuento, pagos acumulados y saldo en admin, página de pago, servidor y correos; marcar precio desconocido, excesos e incoherencias.
+- [ ] Separar el estado económico calculado del estado de reserva/plazas y conservar confirmaciones, idempotencia, dossiers y notificaciones.
+- [ ] Validar y reutilizar enlaces vigentes; bloquear obsoletos y reemplazos inseguros, conservar historial y ofrecer retirada administrativa confirmada.
+- [ ] Probar localmente con mocks los importes 90/27/63, 90 con 10 %, 270 con 10 % y 162 pagados, caducidad, doble clic, webhook duplicado, cancelación, precio desconocido y plazas.
+- [ ] Ejecutar pruebas de funciones y compilación; revisar el admin móvil sin publicar, fusionar, cobrar, enviar mensajes ni tocar datos históricos.
+- Límites de este sprint: sin QR, nuevo cobro final, registro de efectivo/Bizum ni fidelización.
+
 ## Dossier global por salida pública (09/12/2026)
 - [x] Un único dossier y enlace por salida, con medidas por disciplina y autorizaciones privadas; los accesos desde reservas públicas también usan el mismo dossier global.
 - [x] Dos personas sin sesión enviaron medidas con el mismo enlace y aparecieron juntas en la salida; enlace público solo devuelve contador, sin nombres ni medidas ajenas. 36 pruebas de interfaz y una prueba aislada SQL pasan; datos ficticios retirados, sin correos ni publicación. Autorizaciones adaptadas y desplegadas; no se subió un archivo en esta comprobación.
