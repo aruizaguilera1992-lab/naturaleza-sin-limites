@@ -449,6 +449,13 @@
       "when": 1797286033339,
       "tag": "0063_sprint3_preserve_private_initial_deposit",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797531156416,
+      "tag": "0064_catalog_for_outing_public_model",
+      "breakpoints": true
     }
   ]
 }

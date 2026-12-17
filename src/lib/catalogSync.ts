@@ -1,4 +1,4 @@
-import type { ActivityProfile } from "@/data/activityProfiles";
+import { buildLocalSeoSections, type ActivityProfile } from "@/data/activityProfiles";
 import type { ActivityEvent } from "@/hooks/useActivityEvents";
 
 /**
@@ -34,8 +34,26 @@ export interface CatalogOverride {
 }
 
 /** Vista de la ficha técnica: un solo origen para todos los bloques visibles. */
+/** Estado de la lectura de la ficha del catálogo en la web pública. */
+export type CatalogState = "loading" | "ready" | "error";
+/**
+ * De dónde sale el importe mostrado: `outing` precio real de la salida programada,
+ * `catalog` tarifa del panel, `profile` tarifa original, `consult` sin precio válido
+ * (nunca se cobra) y `pending` mientras se comprueba el catálogo (no se enseña la tarifa antigua).
+ */
+export type PriceSource = "outing" | "catalog" | "profile" | "consult" | "pending";
+
 export interface OutingSheet {
   title: string;
+  zone: string;
+  province: string;
+  priceSource: PriceSource;
+  /** Edad mínima en años cuando se conoce como número. */
+  minAgeYears: number | null;
+  /** true cuando la descripción la escribió el admin en el catálogo. */
+  descriptionFromCatalog: boolean;
+  /** Secciones «Sobre la zona y la actividad», redactadas con los datos vigentes. */
+  localSections: { heading: string; paragraphs: string[] }[];
   summary: string;
   description: string;
   meetingPoint: string;
@@ -92,6 +110,32 @@ export function levelFromLabel(label?: string | null): number | null {
 
 const text = (...v: (string | null | undefined)[]) => v.find((s) => Boolean(s && s.trim()))?.trim() ?? "";
 const list = (...v: (string[] | null | undefined)[]) => v.find((s) => Array.isArray(s) && s.length > 0) ?? [];
+const strings = (v: unknown): string[] | undefined =>
+  Array.isArray(v) ? v.filter((i): i is string => typeof i === "string").map((i) => i.trim()).filter(Boolean) : undefined;
+const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+
+/**
+ * Valida lo que devuelve `get_catalog_for_outing`: solo los campos permitidos y con su tipo.
+ * Un precio vaciado a propósito llega como `null` y se conserva (significa «a consultar»);
+ * un precio ausente no aparece en el resultado (la web usa la tarifa original).
+ */
+export function normalizeCatalogOverride(raw: unknown): CatalogOverride | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (!str(r.key)) return null;
+  const out: CatalogOverride = {
+    key: str(r.key), name: str(r.name), zone: str(r.zone), province: str(r.province), levelLabel: str(r.levelLabel),
+    level: num(r.level), grade: str(r.grade), duration: str(r.duration), summary: str(r.summary),
+    description: str(r.description), includes: strings(r.includes), requirements: strings(r.requirements),
+    bring: strings(r.bring), highlights: strings(r.highlights), minAge: num(r.minAge), fitness: str(r.fitness),
+    experience: typeof r.experience === "boolean" ? r.experience : undefined, videoUrl: str(r.videoUrl),
+    imagePath: str(r.imagePath),
+  };
+  if ("pricePerPersonEuros" in r) out.pricePerPersonEuros = num(r.pricePerPersonEuros) ?? null;
+  for (const k of Object.keys(out) as (keyof CatalogOverride)[]) if (out[k] === undefined) delete out[k];
+  return out;
+}
 
 /**
  * Los textos de duración que la ficha original redactó a partir de su propio dato
@@ -111,14 +155,36 @@ function withDuration(value: string, duration: string) {
   );
 }
 
+/** Sustituye un dato antiguo de la ficha original por el vigente dentro de un texto derivado. */
+const swap = (value: string, from: string | undefined, to: string) =>
+  from && to && from !== to && value.includes(from) ? value.split(from).join(to) : value;
+
+/** Elemento técnico con recuento cero («0 puente(s)»): no describe nada del recorrido. */
+const ZERO_COUNT = /^0(?![\d.,])\s*\S/;
+/** Línea que solo repite la edad mínima («Desde 10 años», «Edad mínima: 8 años», «Desde 8»). */
+const AGE_ONLY =
+  /^(?:edad(?:\s+m[ií]nima)?\s*:?\s*)?(?:desde|a partir de|m[ií]nimo|mayores de|\+)?\s*(?:los\s+)?\d{1,2}\s*(?:años?)?(?:\s+de edad)?(?:\s+en adelante)?\s*\.?$/i;
+const isAgeOnly = (v: string) => /[a-záéíóúñ+]/i.test(v) && AGE_ONLY.test(v.trim());
+const unique = (items: string[]) => [...new Set(items.map((i) => i.trim()).filter(Boolean))];
+const validPrice = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
+
+interface OutingSource {
+  title?: string | null;
+  zone?: string | null;
+  meeting_point_public?: string | null;
+  price_cents?: number | null;
+}
+
 /**
- * Combina la salida programada con la ficha del catálogo.
- * Orden de prioridad: lo que el admin escribió en el catálogo > datos de la salida > ficha original.
+ * Modelo público único de una actividad: la ficha del catálogo del panel manda sobre la ficha
+ * original campo a campo, y todo lo derivado (destacados, requisitos, preguntas frecuentes,
+ * secciones descriptivas) se calcula a partir del resultado, nunca de la ficha antigua.
+ * No modifica los datos guardados por el admin: solo decide qué se muestra.
  */
-export function mergeOutingSheet(
-  event: Pick<ActivityEvent, "title" | "zone" | "meeting_point_public" | "price_cents">,
+function buildSheet(
   profile: ActivityProfile | undefined,
   override: CatalogOverride | null | undefined,
+  { outing, state = "ready" }: { outing?: OutingSource; state?: CatalogState },
 ): OutingSheet {
   const o = override ?? {};
   const p = profile;
@@ -129,39 +195,93 @@ export function mergeOutingSheet(
     typeof o.level === "number" && o.level >= 1 && o.level <= 3
       ? Math.round(o.level)
       : levelFromLabel(levelLabel) ?? levelFromLabel(p?.technicalLevel) ?? 1;
-  const price =
-    event.price_cents && event.price_cents > 0
-      ? event.price_cents / 100
-      : typeof o.pricePerPersonEuros === "number" && o.pricePerPersonEuros > 0
-        ? o.pricePerPersonEuros
-        : p?.priceValue ?? null;
+  const grade = text(o.grade, p?.technicalLevel);
+  const zone = text(o.zone, p?.zone, outing?.zone);
+  const province = text(o.province, p?.province);
+
+  let price: number | null;
+  let priceSource: PriceSource;
+  if (outing) {
+    // Salida programada: su precio real. Sin precio propio, el cobro usa la tarifa original
+    // del producto, así que es la única que puede mostrarse junto a esa fecha.
+    const cents = outing.price_cents;
+    const own = typeof cents === "number" && cents > 0 ? cents / 100 : null;
+    price = own ?? (validPrice(p?.priceValue) ? p.priceValue : null);
+    priceSource = price ? "outing" : "consult";
+  } else if (state === "loading") {
+    price = null;
+    priceSource = "pending";
+  } else if (state === "error") {
+    price = null;
+    priceSource = "consult";
+  } else if (override && "pricePerPersonEuros" in override) {
+    price = validPrice(o.pricePerPersonEuros) ? o.pricePerPersonEuros : null;
+    priceSource = price ? "catalog" : "consult";
+  } else {
+    price = validPrice(p?.priceValue) ? p.priceValue : null;
+    priceSource = price ? "profile" : "consult";
+  }
+
+  const adminAge = typeof o.minAge === "number" && o.minAge > 0 ? Math.round(o.minAge) : null;
+  const profileAge = Number(p?.minimumAge?.match(/\d{1,2}/)?.[0] ?? NaN);
+  /** Textos que la ficha original redactó con sus propios datos: se ponen al día. */
+  const derived = (value: string) =>
+    swap(
+      swap(withDuration(value, catalogDuration), p?.technicalLevel && `técnico ${p.technicalLevel}`, `técnico ${grade}`),
+      p && `${p.categoryLabel} en ${p.zone}, ${p.province}`,
+      p ? `${p.categoryLabel} en ${zone}, ${province}` : "",
+    );
+  /** Con edad guardada en el panel, las líneas que solo repiten una edad sobran. */
+  const withoutAge = (items: string[]) => (adminAge ? items.filter((i) => !isAgeOnly(i)) : items);
+
+  const adminHighlights = list(o.highlights);
+  const highlights = unique(
+    withoutAge(
+      (adminHighlights.length ? adminHighlights.map((h) => withDuration(h, catalogDuration)) : list(p?.highlights).map(derived))
+        .filter((h) => !ZERO_COUNT.test(h)),
+    ),
+  );
+  const technicalElements = list(p?.technicalElements).filter((e) => !ZERO_COUNT.test(e));
+  const experience =
+    o.experience === true
+      ? "Requiere experiencia previa"
+      : o.experience === false
+        ? "No requiere experiencia previa"
+        : text(p?.experienceLevel, p?.previousExperience);
+  const minAge = adminAge ? `+${adminAge}` : text(p?.minimumAge);
+  const title = text(o.name, outing?.title, p?.name);
+  const duration = text(o.duration, p?.totalDuration);
+  const fitness = text(o.fitness, p?.physicalLevel);
+  const includes = list(o.includes, p?.included);
+  const bring = list(o.bring, p?.bring);
 
   const sheet: OutingSheet = {
-    title: text(o.name, event.title, p?.name),
+    title,
+    zone,
+    province,
     summary: text(o.summary, p?.shortDescription),
-    description: withDuration(text(o.description, p?.commercialDescription), catalogDuration),
-    meetingPoint: text(event.meeting_point_public, o.zone, event.zone, p?.zone),
+    description: text(o.description) || derived(text(p?.commercialDescription)),
+    descriptionFromCatalog: Boolean(text(o.description)),
+    meetingPoint: outing ? text(outing.meeting_point_public, o.zone, outing.zone, p?.zone) : text(p?.meetingPoint),
     price,
-    duration: text(o.duration, p?.totalDuration),
-    effectiveDuration: text(p?.effectiveDuration),
-    levelLabel: levelLabel || text(p?.technicalLevel),
+    priceSource,
+    duration,
+    // La parte efectiva solo vale junto a la duración original con la que se redactó.
+    effectiveDuration: catalogDuration ? "" : text(p?.effectiveDuration),
+    levelLabel: levelLabel || grade,
     level,
-    grade: text(o.grade, p?.technicalLevel),
-    minAge: typeof o.minAge === "number" && o.minAge > 0 ? `+${Math.round(o.minAge)}` : text(p?.minimumAge),
-    fitness: text(o.fitness, p?.physicalLevel),
-    experience:
-      o.experience === true
-        ? "Requiere experiencia previa"
-        : o.experience === false
-          ? "No requiere experiencia previa"
-          : text(p?.experienceLevel, p?.previousExperience),
-    includes: list(o.includes, p?.included),
-    requirements: list(o.requirements, p?.safetyRequirements),
-    bring: list(o.bring, p?.bring),
-    technicalElements: list(p?.technicalElements),
+    grade,
+    minAge,
+    minAgeYears: adminAge ?? (Number.isFinite(profileAge) ? profileAge : null),
+    fitness,
+    experience,
+    includes,
+    requirements: unique(withoutAge(list(o.requirements, p?.safetyRequirements))),
+    bring,
+    technicalElements,
     itinerary: list(p?.itinerary),
     insurancePermits: list(p?.insurancePermits),
-    highlights: list(o.highlights, p?.highlights).map((h) => withDuration(h, catalogDuration)),
+    highlights,
     season: text(p?.season),
     group: text(p?.group),
     guideRatio: text(p?.guideRatio),
@@ -170,16 +290,74 @@ export function mergeOutingSheet(
     cancellationPolicy: text(p?.cancellationPolicy),
     videoUrl: text(o.videoUrl),
     imagePath: text(o.imagePath),
-    faqs: Array.isArray(p?.faqs)
-      ? p.faqs.map((f) => ({ ...f, answer: withDuration(f.answer, catalogDuration) }))
+    faqs: [],
+    localSections: p
+      ? buildLocalSeoSections({
+          name: title,
+          categoryLabel: p.categoryLabel,
+          zone,
+          province,
+          totalDuration: duration,
+          technicalLevel: grade,
+          physicalLevel: fitness,
+          idealClient: p.idealClient ?? "",
+          previousExperience: typeof o.experience === "boolean" ? experience : text(p.previousExperience),
+          minimumAge: adminAge ? `${adminAge} años` : text(p.minimumAge),
+          technicalElements,
+          approachReturn: text(p.approachReturn),
+          season: text(p.season),
+          included: includes,
+          bring,
+          group: text(p.group),
+          guideRatio: text(p.guideRatio),
+          meetingPoint: text(p.meetingPoint),
+          weatherPolicy: text(p.weatherPolicy),
+          cancellationPolicy: text(p.cancellationPolicy),
+        })
       : [],
     fromCatalog: Boolean(o.key),
   };
   sheet.faqs = buildOutingFaqs(sheet, {
-    place: text(o.zone, event.meeting_point_public, event.zone, p?.zone),
-    province: text(o.province, p?.province),
+    place: outing ? text(o.zone, outing.meeting_point_public, outing.zone, p?.zone) : zone,
+    province,
   });
   return sheet;
+}
+
+/**
+ * Combina la salida programada con la ficha del catálogo.
+ * Orden de prioridad: lo que el admin escribió en el catálogo > datos de la salida > ficha original.
+ * El importe es siempre el de la salida (el que se cobra), nunca la tarifa orientativa del catálogo.
+ */
+export function mergeOutingSheet(
+  event: Pick<ActivityEvent, "title" | "zone" | "meeting_point_public" | "price_cents">,
+  profile: ActivityProfile | undefined,
+  override: CatalogOverride | null | undefined,
+): OutingSheet {
+  return buildSheet(profile, override, { outing: event });
+}
+
+/**
+ * Ficha pública de una actividad sin salida elegida (página de la actividad y solicitud de fecha).
+ * El importe es la tarifa orientativa del catálogo; mientras se comprueba o si falla la lectura
+ * no se recupera la tarifa antigua.
+ */
+export function mergeActivitySheet(
+  profile: ActivityProfile | undefined,
+  override: CatalogOverride | null | undefined,
+  state: CatalogState,
+): OutingSheet {
+  return buildSheet(profile, state === "ready" ? override : null, { state });
+}
+
+/** Importe en euros sin decimales innecesarios («55 €», «37,50 €»). */
+export const formatEuros = (value: number) =>
+  `${Number.isInteger(value) ? value : value.toFixed(2).replace(".", ",")} €`;
+
+/** Texto del importe según su origen; nunca muestra una cifra sin validar. */
+export function priceText(sheet: Pick<OutingSheet, "price" | "priceSource">): string {
+  if (sheet.priceSource === "pending") return "Comprobando tarifa…";
+  return sheet.price ? formatEuros(sheet.price) : "Precio a consultar";
 }
 
 const PENDING_RE = /pendiente|consultar disponibilidad/i;
@@ -233,7 +411,7 @@ export function buildOutingFaqs(
     {
       question: "¿Qué nivel tiene?",
       answer: [
-        level ? `Nivel: ${level}.` : "",
+        level && level !== grade ? `Nivel: ${level}.` : "",
         grade ? `Grado técnico: ${grade}.` : "",
         fitness ? `Condición física: ${fitness}.` : "",
       ].filter(Boolean).join(" ") || `El nivel ${later}.`,
@@ -250,7 +428,7 @@ export function buildOutingFaqs(
     },
     {
       question: "¿Cuánto cuesta y cómo se paga?",
-      answer: `${s.price ? `${s.price} € por persona` : "El precio se confirma al cerrar la salida"}. La plaza se confirma con una señal del 30 %; el resto se abona antes de la actividad por Bizum, en efectivo o por el enlace de pago.`,
+      answer: `${s.price ? `${formatEuros(s.price)} por persona` : "El precio se confirma al cerrar la salida"}. La plaza se confirma con una señal del 30 %; el resto se abona antes de la actividad por Bizum, en efectivo o por el enlace de pago.`,
     },
     {
       question: "¿Cuántas personas forman el grupo?",

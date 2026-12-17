@@ -74,13 +74,24 @@ describe("mergeOutingSheet", () => {
     expect(sheet.price).toBe(55);
   });
 
-  it("si la salida no fijó importe, se usa el precio del catálogo", () => {
+  it("una salida sin importe propio muestra la tarifa que se cobra, no la orientativa del catálogo", () => {
+    const sheet = mergeOutingSheet(
+      { ...event, price_cents: null },
+      profile({ priceValue: 45 }),
+      { key: "barranquismo:guadalmina", pricePerPersonEuros: 55 },
+    );
+    expect(sheet.price).toBe(45);
+    expect(sheet.priceSource).toBe("outing");
+  });
+
+  it("una salida sin importe propio ni tarifa cobrable queda a consultar", () => {
     const sheet = mergeOutingSheet(
       { ...event, price_cents: null },
       profile({ priceValue: undefined }),
       { key: "barranquismo:guadalmina", pricePerPersonEuros: 45 },
     );
-    expect(sheet.price).toBe(45);
+    expect(sheet.price).toBeNull();
+    expect(sheet.priceSource).toBe("consult");
   });
 
   it("el punto de encuentro de la salida gana a la zona del catálogo", () => {

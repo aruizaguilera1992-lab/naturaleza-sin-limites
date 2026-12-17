@@ -1,0 +1,4 @@
+# src/lib
+
+- Public activity page, calendar sheet and /reservar read the admin catalog only through useCatalogForOuting → catalogSync (mergeActivitySheet / mergeOutingSheet); every derived text (highlights, requirements, FAQ, zone sections, SEO, JSON-LD) is computed from that merged sheet, never from the static profile, and display-only filters (duplicate age lines, zero-count technical elements) never rewrite saved admin data. Why: one public model prevents stale figures and contradictions between screens.
+- Displayed amounts follow priceSource: a scheduled outing shows what the server charges (its own price, else the static product tariff), a date request shows the catalog tariff as orientative with no charge, and loading, error or an explicit null price show no figure / «Precio a consultar». Only isSellable static products get the request form. Why: the screen must never promise a deposit different from the charge nor make inactive products bookable.

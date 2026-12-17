@@ -1,56 +1,84 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import type { CatalogOverride } from "@/lib/catalogSync";
+import { normalizeCatalogOverride, type CatalogOverride, type CatalogState } from "@/lib/catalogSync";
+import { catalogCacheKey, onCatalogInvalidated, readCatalogCache, writeCatalogCache } from "@/lib/catalogForOutingCache";
 
-const cache = new Map<string, CatalogOverride | null>();
+interface Result {
+  key: string;
+  state: CatalogState;
+  override: CatalogOverride | null;
+}
+
+const initial = (key: string): Result => {
+  if (!key) return { key, state: "ready", override: null };
+  const hit = readCatalogCache(key);
+  return hit ? { key, state: "ready", override: hit.value } : { key, state: "loading", override: null };
+};
 
 /**
- * Lee la ficha del catálogo que corresponde a una salida (`categoria|slug`).
- * La función del backend devuelve solo los campos comerciales; se guarda en memoria
- * para no repetir la consulta al abrir y cerrar la ficha.
+ * Lee la ficha del catálogo que corresponde a una actividad (`categoria|slug`).
+ * La función del backend devuelve solo los campos comerciales permitidos.
+ *
+ * - `state` distingue carga, lectura correcta y error: quien muestra importes no debe
+ *   recuperar la tarifa antigua mientras carga ni cuando falla.
+ * - El resultado nunca pertenece a otra actividad: al cambiar de ruta se devuelve «cargando»
+ *   hasta tener la ficha nueva.
+ * - La copia en memoria caduca al minuto y se descarta al guardar en el panel; un error no se guarda.
  */
 export function useCatalogForOuting(category?: string, slug?: string) {
-  const key = category && slug ? `${category}|${slug}` : "";
-  const [override, setOverride] = useState<CatalogOverride | null>(
-    key ? cache.get(key) ?? null : null,
-  );
-  const [loading, setLoading] = useState(Boolean(key) && !cache.has(key));
+  const key = catalogCacheKey(category, slug);
+  const [result, setResult] = useState<Result>(() => initial(key));
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setVersion((v) => v + 1);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const off = onCatalogInvalidated(refresh);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      off();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   useEffect(() => {
     if (!key || !category || !slug) {
-      setOverride(null);
-      setLoading(false);
+      setResult({ key: "", state: "ready", override: null });
       return;
     }
-    if (cache.has(key)) {
-      setOverride(cache.get(key) ?? null);
-      setLoading(false);
+    const hit = readCatalogCache(key);
+    if (hit?.fresh) {
+      setResult({ key, state: "ready", override: hit.value });
       return;
     }
     let alive = true;
-    setLoading(true);
+    // Copia caducada de esta misma actividad: se sigue mostrando mientras se renueva.
+    setResult(hit ? { key, state: "ready", override: hit.value } : { key, state: "loading", override: null });
     const load = async () => {
       try {
-        const { data } = await supabase.rpc("get_catalog_for_outing", {
-          p_category: category,
-          p_slug: slug,
-        });
-        const value = (data ?? null) as CatalogOverride | null;
-        cache.set(key, value);
-        if (alive) {
-          setOverride(value);
-          setLoading(false);
-        }
+        const { data, error } = await supabase.rpc("get_catalog_for_outing", { p_category: category, p_slug: slug });
+        if (error) throw error;
+        const value = normalizeCatalogOverride(data);
+        writeCatalogCache(key, value);
+        if (alive) setResult({ key, state: "ready", override: value });
       } catch {
-        cache.set(key, null);
-        if (alive) setLoading(false);
+        if (alive) setResult({ key, state: "error", override: null });
       }
     };
     void load();
     return () => {
       alive = false;
     };
-  }, [key, category, slug]);
+  }, [key, category, slug, version]);
 
-  return { override, loading };
+  // Primer render tras cambiar de actividad: el estado guardado aún es de la anterior.
+  const current: Result = result.key === key ? result : initial(key);
+  return {
+    override: current.override,
+    state: current.state,
+    loading: current.state === "loading",
+    error: current.state === "error",
+  };
 }

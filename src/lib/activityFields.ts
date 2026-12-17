@@ -2,6 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import type { CatalogItem } from '@/lib/adminCatalog';
 import type { CatalogOverride } from '@/lib/catalogSync';
+import { invalidateCatalogForOuting } from '@/lib/catalogForOutingCache';
 
 /**
  * Campos de la actividad comunes a Catálogo, Grupo abierto y Grupo privado.
@@ -70,6 +71,7 @@ export async function saveFieldsToCatalog(key: string, f: ActivityFields): Promi
   const photos = imagePath ? [imagePath, ...rest] : rest;
   const { data: u } = await supabase.auth.getUser();
   const { error } = await supabase.from('catalog_entries').upsert({ key, data: data as unknown as Json, photos, updated_by: u.user?.id ?? null });
+  if (!error) invalidateCatalogForOuting();
   return error?.message ?? null;
 }
 

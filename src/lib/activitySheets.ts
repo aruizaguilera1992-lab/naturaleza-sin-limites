@@ -181,6 +181,8 @@ export function sheetFaqs(c: SheetContent): { question: string; answer: string }
     group: `${c.people} ${c.people === 1 ? 'persona' : 'personas'}`, guideRatio: '',
     approachReturn: '', weatherPolicy: '', cancellationPolicy: '', videoUrl: c.videoUrl ?? '',
     imagePath: '', faqs: [], fromCatalog: false,
+    zone: c.place, province: '', priceSource: c.pricePerPersonEuros ? 'outing' : 'consult', minAgeYears: c.minAge || null,
+    descriptionFromCatalog: false, localSections: [],
   };
   return buildOutingFaqs(s, { place: c.place, province: '' });
 }

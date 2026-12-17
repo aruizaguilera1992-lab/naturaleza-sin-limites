@@ -383,3 +383,5 @@
 - [x] Salidas privadas hasta 20 personas (ficha, panel y aceptación)
 - [x] Calendario interno en Salidas para ver y gestionar salidas confirmadas
 - [ ] Aviso WhatsApp al admin al aceptar propuesta privada: falta número distinto del emisor (secreto ADMIN_WHATSAPP_TO) y aprobación Meta de la plantilla aviso_propuesta_confirmada
+
+- [x] Sprint 5A: ficha pública, calendario y /reservar leen la ficha de Admin > Catálogo con un único modelo (catalogSync); consulta pública corregida (experiencia, qué llevar, precio vacío explícito); importes por origen. Verificado con datos ficticios; sin publicar.

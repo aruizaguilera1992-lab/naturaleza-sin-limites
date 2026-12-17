@@ -1,16 +1,22 @@
 import { Link } from 'react-router-dom';
 import { CalendarDays, MessageCircle, ShieldCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useActivityEvents } from '@/hooks/useActivityEvents';
+import type { ActivityEvent } from '@/hooks/useActivityEvents';
+import type { BookingCta } from '@/lib/bookingCta';
+import { formatEuros } from '@/lib/catalogSync';
 import { cn } from '@/lib/utils';
-
-const euros = (v: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v);
 
 interface Props {
   category: string;
   slug: string;
-  price: string;
-  priceValue?: number;
+  /** Texto del importe orientativo ya resuelto por la ficha («55 €», «Precio a consultar»). */
+  priceLabel: string;
+  /** true mientras se comprueba la tarifa: no se enseña ninguna cifra. */
+  pricePending: boolean;
+  /** Salidas programadas con plazas (reales) y su estado de carga. */
+  openEvents: ActivityEvent[];
+  eventsLoading: boolean;
+  cta: BookingCta;
   whatsappUrl: string;
 }
 
@@ -18,15 +24,16 @@ interface Props {
  * Panel lateral de reserva (escritorio): precio real, próximas salidas con plazas
  * reales y CTA. Nunca inventa disponibilidad: sin salidas, propone solicitar fecha.
  */
-export function ActivityBookingPanel({ category, slug, price, priceValue, whatsappUrl }: Props) {
-  const { events, loading } = useActivityEvents({ category, slug });
+export function ActivityBookingPanel({ category, slug, priceLabel, pricePending, openEvents, eventsLoading: loading, cta, whatsappUrl }: Props) {
   const bookingUrl = `/reservar/${category}/${slug}`;
-  const open = events.filter((e) => !e.isFull).slice(0, 3);
+  const open = openEvents.slice(0, 3);
 
   return (
     <div className="rounded-lg border border-border bg-card p-5 shadow-card">
       <p className="text-sm text-muted-foreground">Precio por persona</p>
-      <p className="mt-1 text-3xl font-extrabold text-primary">{priceValue ? price : 'Precio a consultar'}</p>
+      {pricePending
+        ? <div data-testid="price-pending" aria-label="Comprobando tarifa" className="mt-1 h-9 w-32 animate-pulse rounded-md bg-muted" />
+        : <p data-testid="panel-price" className="mt-1 text-3xl font-extrabold text-primary">{priceLabel}</p>}
       <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
         <Users className="h-4 w-4 text-primary" /> Grupos de máximo 6 personas
       </p>
@@ -57,7 +64,7 @@ export function ActivityBookingPanel({ category, slug, price, priceValue, whatsa
                     {e.startDate.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}
                   </span>
                   <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {e.pricePerPerson ? <span className="font-bold text-primary">{euros(e.pricePerPerson)}</span> : null}
+                    {e.pricePerPerson ? <span className="font-bold text-primary">{formatEuros(e.pricePerPerson)}</span> : null}
                     <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" />{e.freeSeats} libres</span>
                   </span>
                 </Link>
@@ -68,13 +75,13 @@ export function ActivityBookingPanel({ category, slug, price, priceValue, whatsa
       </div>
 
       <div className="mt-5 space-y-3">
-        {priceValue ? (
+        {cta.kind === 'consult' ? (
           <Button variant="hero" size="lg" className="min-h-12 w-full text-base" asChild>
-            <Link to={bookingUrl}>{open.length > 0 ? 'Reservar plaza' : 'Solicitar otra fecha'}</Link>
+            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-2 h-5 w-5" />{cta.label}</a>
           </Button>
         ) : (
           <Button variant="hero" size="lg" className="min-h-12 w-full text-base" asChild>
-            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-2 h-5 w-5" />Consultar</a>
+            <Link to={bookingUrl}>{cta.label}</Link>
           </Button>
         )}
         {open.length > 0 && (

@@ -1,4 +1,4 @@
-export type MediaStatus = 'stock-provisional' | 'propia-pendiente';
+export type MediaStatus = 'stock-provisional' | 'propia-pendiente' | 'propia';
 
 export interface MediaAsset {
   src: string;

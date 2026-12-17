@@ -1,3 +1,4 @@
+import { invalidateCatalogForOuting } from '@/lib/catalogForOutingCache';
 import { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUp, ImagePlus, Lock, Plus, Users, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -58,7 +59,7 @@ function ItemEditor({ item, onDone, onConfigure }: { item: CatalogItem; onDone: 
     const { error } = await supabase.from('catalog_entries').upsert({ key: item.key, data: d as unknown as Json, photos, updated_by: u.user?.id ?? null });
     setBusy(false);
     if (error) toast({ title: 'No se pudo guardar', description: error.message, variant: 'destructive' });
-    else { toast({ title: 'Ficha del catálogo guardada' }); await onDone(); }
+    else { invalidateCatalogForOuting(); toast({ title: 'Ficha del catálogo guardada' }); await onDone(); }
   };
 
   const restore = async () => {
@@ -66,6 +67,7 @@ function ItemEditor({ item, onDone, onConfigure }: { item: CatalogItem; onDone: 
     setBusy(true);
     if (item.photos.length) await supabase.storage.from(CATALOG_BUCKET).remove(item.photos);
     await supabase.from('catalog_entries').delete().eq('key', item.key);
+    invalidateCatalogForOuting();
     setBusy(false); await onDone(item.custom);
   };
 

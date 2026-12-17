@@ -107,15 +107,58 @@ const parsePrice = (price: string) => {
 const cap = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 const uniqueSix = (values: string[]) => [...new Set(values.filter(Boolean))].slice(0, 6);
 
+/** Datos que redactan las secciones «Sobre la zona y la actividad». */
+export type LocalSeoInput = Pick<
+  ActivityProfile,
+  | "name" | "categoryLabel" | "zone" | "province" | "totalDuration" | "technicalLevel" | "physicalLevel"
+  | "idealClient" | "previousExperience" | "minimumAge" | "technicalElements" | "approachReturn" | "season"
+  | "included" | "bring" | "group" | "guideRatio" | "meetingPoint" | "weatherPolicy" | "cancellationPolicy"
+>;
+
+const experienceSentence = (previousExperience: string) =>
+  previousExperience.startsWith("No")
+    ? "No exige experiencia previa según la información disponible, aunque el recorrido siempre se adapta al nivel real del grupo."
+    : `La experiencia previa indicada es: ${previousExperience}.`;
+
+/**
+ * Secciones descriptivas de la ficha. Se redactan siempre con esta misma plantilla, tanto para
+ * la ficha original como para la ficha combinada con el catálogo del panel, de modo que las
+ * cifras (duración, grado, edad, material) no puedan quedar desfasadas respecto al resto.
+ */
+export function buildLocalSeoSections(profile: LocalSeoInput): ActivityProfile["localSeoSections"] {
+  const experienceText = experienceSentence(profile.previousExperience);
+  return [
+    {
+      heading: `${profile.categoryLabel} en ${profile.zone}: qué esperar`,
+      paragraphs: [
+        `${profile.name} se encuentra en ${profile.zone}, dentro de ${profile.province}, y forma parte de la oferta de turismo activo disponible en Andalucía. La ficha actual sitúa la duración total en ${profile.totalDuration}, con un nivel técnico ${profile.technicalLevel} y una exigencia física ${profile.physicalLevel.toLowerCase()}. Estos datos ayudan a comparar opciones, pero no sustituyen la valoración previa del guía ni la comprobación de las condiciones del día. En actividades de montaña, el agua, la temperatura, el viento, el estado del equipamiento y las restricciones de acceso pueden alterar el programa previsto.`,
+        `El perfil recomendado es ${profile.idealClient.toLowerCase()} ${experienceText} Antes de reservar conviene comunicar la edad, experiencia, condición física y cualquier circunstancia médica relevante. El objetivo es elegir una actividad coherente con el grupo, no forzar un recorrido por haberlo seleccionado previamente. La edad mínima publicada es ${profile.minimumAge}, sujeta a comprobación individual cuando participen menores.`,
+      ],
+    },
+    {
+      heading: `Características del recorrido y preparación`,
+      paragraphs: [
+        `${profile.technicalElements.length ? `Entre los elementos técnicos identificados figuran ${profile.technicalElements.join(", ")}. ` : ""}La aproximación y el retorno se resumen así: ${profile.approachReturn}. La temporada indicada es ${profile.season}. Estos valores describen el recorrido de forma orientativa y deben contrastarse cerca de la fecha elegida. Si una autorización, regulación temporal o condición ambiental afecta al itinerario, la salida solo se confirmará cuando pueda realizarse conforme a la normativa aplicable.`,
+        `El material incluido actualmente indicado es: ${profile.included.join(", ") || PENDING}. Por su parte, el material personal que debe aportar el cliente es: ${profile.bring.join(", ")}. No se deben comprar elementos técnicos específicos antes de recibir las instrucciones definitivas. La talla del equipo, el calzado y la ropa adecuada influyen directamente en la comodidad y en la progresión del grupo durante la actividad.`,
+      ],
+    },
+    {
+      heading: `Cómo reservar ${profile.name}`,
+      paragraphs: [
+        `Para solicitar plaza en un grupo abierto, indica la actividad, una fecha preferente, el número de participantes y la experiencia previa. El grupo publicado es ${profile.group} y el ratio guía-participantes está ${profile.guideRatio}. La solicitud no equivale a una confirmación automática: primero se revisan disponibilidad, perfil de participantes, meteorología, accesos y condiciones operativas. El punto de encuentro definitivo figura como ${profile.meetingPoint}.`,
+        `También es posible consultar una salida privada para familia, amistades, clubes o equipos. Esta modalidad permite valorar el ritmo y los objetivos del grupo, pero sus condiciones comerciales deben confirmarse expresamente. La política meteorológica indicada es: ${profile.weatherPolicy} La política de cancelación es: ${profile.cancellationPolicy} Para decidir con rigor, utiliza los botones de reserva y solicita por escrito el precio final, servicios incluidos y condiciones aplicables a tu fecha.`,
+      ],
+    },
+  ];
+}
+
 function buildEditorial(
   profile: Omit<
     ActivityProfile,
     "commercialDescription" | "highlights" | "safetyRequirements" | "itinerary" | "faqs" | "localSeoSections"
   >,
 ): ActivityProfile {
-  const experienceText = profile.previousExperience.startsWith("No")
-    ? "No exige experiencia previa según la información disponible, aunque el recorrido siempre se adapta al nivel real del grupo."
-    : `La experiencia previa indicada es: ${profile.previousExperience}.`;
+  const experienceText = experienceSentence(profile.previousExperience);
 
   const commercialDescription = `${profile.name} propone una jornada de ${profile.categoryLabel.toLowerCase()} en ${profile.zone}, ${profile.province}, con una duración total estimada de ${profile.totalDuration}. El recorrido está catalogado con nivel técnico ${profile.technicalLevel} y demanda una condición física ${profile.physicalLevel.toLowerCase()}. ${experienceText} La propuesta se dirige especialmente a ${profile.idealClient.toLowerCase()} El itinerario, el horario y cualquier restricción se revisan antes de confirmar la salida, porque las condiciones del terreno y la normativa pueden cambiar. Consulta la disponibilidad para recibir una valoración adecuada del grupo, conocer el punto de encuentro definitivo y confirmar los servicios incluidos. No se garantiza la realización hasta comprobar condiciones, permisos y requisitos.`;
 
@@ -218,29 +261,7 @@ function buildEditorial(
     },
   ];
 
-  const localSeoSections = [
-    {
-      heading: `${profile.categoryLabel} en ${profile.zone}: qué esperar`,
-      paragraphs: [
-        `${profile.name} se encuentra en ${profile.zone}, dentro de ${profile.province}, y forma parte de la oferta de turismo activo disponible en Andalucía. La ficha actual sitúa la duración total en ${profile.totalDuration}, con un nivel técnico ${profile.technicalLevel} y una exigencia física ${profile.physicalLevel.toLowerCase()}. Estos datos ayudan a comparar opciones, pero no sustituyen la valoración previa del guía ni la comprobación de las condiciones del día. En actividades de montaña, el agua, la temperatura, el viento, el estado del equipamiento y las restricciones de acceso pueden alterar el programa previsto.`,
-        `El perfil recomendado es ${profile.idealClient.toLowerCase()} ${experienceText} Antes de reservar conviene comunicar la edad, experiencia, condición física y cualquier circunstancia médica relevante. El objetivo es elegir una actividad coherente con el grupo, no forzar un recorrido por haberlo seleccionado previamente. La edad mínima publicada es ${profile.minimumAge}, sujeta a comprobación individual cuando participen menores.`,
-      ],
-    },
-    {
-      heading: `Características del recorrido y preparación`,
-      paragraphs: [
-        `Entre los elementos técnicos identificados figuran ${profile.technicalElements.join(", ")}. La aproximación y el retorno se resumen así: ${profile.approachReturn}. La temporada indicada es ${profile.season}. Estos valores describen el recorrido de forma orientativa y deben contrastarse cerca de la fecha elegida. Si una autorización, regulación temporal o condición ambiental afecta al itinerario, la salida solo se confirmará cuando pueda realizarse conforme a la normativa aplicable.`,
-        `El material incluido actualmente indicado es: ${profile.included.join(", ") || PENDING}. Por su parte, el material personal que debe aportar el cliente es: ${profile.bring.join(", ")}. No se deben comprar elementos técnicos específicos antes de recibir las instrucciones definitivas. La talla del equipo, el calzado y la ropa adecuada influyen directamente en la comodidad y en la progresión del grupo durante la actividad.`,
-      ],
-    },
-    {
-      heading: `Cómo reservar ${profile.name}`,
-      paragraphs: [
-        `Para solicitar plaza en un grupo abierto, indica la actividad, una fecha preferente, el número de participantes y la experiencia previa. El grupo publicado es ${profile.group} y el ratio guía-participantes está ${profile.guideRatio}. La solicitud no equivale a una confirmación automática: primero se revisan disponibilidad, perfil de participantes, meteorología, accesos y condiciones operativas. El punto de encuentro definitivo figura como ${profile.meetingPoint}.`,
-        `También es posible consultar una salida privada para familia, amistades, clubes o equipos. Esta modalidad permite valorar el ritmo y los objetivos del grupo, pero sus condiciones comerciales deben confirmarse expresamente. La política meteorológica indicada es: ${profile.weatherPolicy} La política de cancelación es: ${profile.cancellationPolicy} Para decidir con rigor, utiliza los botones de reserva y solicita por escrito el precio final, servicios incluidos y condiciones aplicables a tu fecha.`,
-      ],
-    },
-  ];
+  const localSeoSections = buildLocalSeoSections(profile);
 
   return sanitizeProfile({
     ...profile,

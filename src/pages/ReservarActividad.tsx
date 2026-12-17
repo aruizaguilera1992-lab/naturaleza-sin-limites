@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getActivityCatalogImage, getActivityProfile, PENDING } from "@/data/activityProfiles";
 import { useCatalogForOuting } from "@/hooks/useCatalogForOuting";
+import { mergeActivitySheet, priceText } from "@/lib/catalogSync";
 import { useOutingPhotoState } from "@/hooks/useOutingPhoto";
 import { resolveOutingImage } from "@/lib/outingImage";
 import { ActivityEventPicker } from "@/components/actividades/ActivityEventPicker";
@@ -37,8 +38,16 @@ const fromDateInput = (value: string) => {
   return new Date(year, month - 1, day, 12);
 };
 
+/**
+ * Cada actividad monta su propio formulario: al cambiar de ruta no se arrastran la salida
+ * elegida, la fecha, los datos escritos ni el aviso de solicitud enviada de la actividad anterior.
+ */
 export default function ReservarActividad() {
   const { category = "", slug = "" } = useParams();
+  return <ReservarActividadForm key={`${category}/${slug}`} category={category} slug={slug} />;
+}
+
+function ReservarActividadForm({ category, slug }: { category: string; slug: string }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { events, loading: eventsLoading, error: eventsError, reload: reloadEvents } = useActivityEvents({ category, slug });
@@ -47,7 +56,10 @@ export default function ReservarActividad() {
 
   // La imagen lateral es la foto de la ficha del catálogo (subida desde el panel);
   // la imagen local del catálogo es solo el respaldo.
-  const { override: catalogOverride } = useCatalogForOuting(category, slug);
+  const { override: catalogOverride, state: catalogState } = useCatalogForOuting(category, slug);
+  // Mismo modelo que la ficha pública: nombre, zona y tarifa orientativa vigentes del catálogo.
+  const sheet = mergeActivitySheet(activity, catalogOverride, catalogState);
+  const activityName = sheet.title || activity?.name || "";
   const catalogPhoto = useOutingPhotoState(category, slug, catalogOverride?.imagePath);
   const asideImage = resolveOutingImage({
     catalogImagePath: catalogOverride?.imagePath,
@@ -156,14 +168,16 @@ export default function ReservarActividad() {
     });
   }, [maxPeople]);
 
-  const unitPrice = selectedEvent?.pricePerPerson ?? activity?.priceValue ?? 0;
+  // Solo una salida programada tiene importe cobrable: su precio real. Una fecha a petición
+  // muestra la tarifa orientativa del catálogo y nunca calcula ni cobra una señal.
+  const unitPrice = selectedEvent?.pricePerPerson ?? 0;
   const total = unitPrice * form.participants;
   const deposit = Math.round(total * DEPOSIT_RATE * 100) / 100;
 
   const wrapper = (children: React.ReactNode) => (
     <main className="min-h-screen bg-background">
       <Helmet>
-        <title>Reservar {activity?.name ?? "actividad"} | Naturaleza Sin Límites</title>
+        <title>Reservar {activityName || "actividad"} | Naturaleza Sin Límites</title>
         <meta name="robots" content="noindex, follow" />
       </Helmet>
       <PaymentTestModeBanner />
@@ -185,7 +199,7 @@ export default function ReservarActividad() {
               <p className="mb-3 text-sm font-semibold uppercase text-primary">{activity?.categoryLabel ?? "Naturaleza Sin Límites"}</p>
               <p className="max-w-lg font-heading text-3xl font-extrabold leading-tight text-foreground sm:text-4xl lg:text-5xl">Tu próxima aventura te espera</p>
               <p className="mt-2 max-w-md text-base text-foreground/80 sm:text-lg">{isEventBooking ? "Elige tu fecha, reserva tu plaza y solo piensa en la montaña." : "Propón tu fecha y te confirmamos disponibilidad y precio antes de reservar."}</p>
-              {activity && <p className="mt-3 text-lg font-semibold text-foreground/90">{activity.name}</p>}
+              {activity && <p className="mt-3 text-lg font-semibold text-foreground/90">{activityName}</p>}
             </div>
           </aside>
           <section className="min-w-0 px-5 py-8 sm:px-9 lg:px-12 lg:py-12">
@@ -253,7 +267,7 @@ export default function ReservarActividad() {
         const { data, error: fnError } = await supabase.functions.invoke("submit-request", {
           body: {
             type: "booking",
-            activity: `${activity.categoryLabel} · ${activity.name}`,
+            activity: `${activity.categoryLabel} · ${activityName}`,
             preferredDate: form.date,
             numberOfPeople: form.participants,
             name: form.name.trim(),
@@ -332,7 +346,7 @@ export default function ReservarActividad() {
         <span className="mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-primary/30 bg-primary/10"><CheckCircle2 className="h-8 w-8 text-primary" /></span>
         <h1 className="mb-3 font-heading text-3xl font-extrabold sm:text-4xl">Solicitud recibida</h1>
         <p className="mb-3 max-w-md text-base leading-7 text-muted-foreground sm:text-lg">
-          Hemos recibido tu solicitud para <strong className="text-foreground">{activity.name}</strong> el{" "}
+          Hemos recibido tu solicitud para <strong className="text-foreground">{activityName}</strong> el{" "}
           {fromDateInput(form.date)?.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })} ({form.participants} participante(s)).
         </p>
         <p className="mb-7 max-w-md text-base leading-7 text-muted-foreground">
@@ -349,7 +363,7 @@ export default function ReservarActividad() {
   if (recoveredToken) return wrapper(
     <section role="status" className="space-y-6 py-10">
       <h1 className="font-heading text-3xl font-bold">Retoma tu reserva</h1>
-      <p>Hemos recuperado tu reserva de {activity.name}. Puedes continuar con la misma referencia, sin bloquear nuevas plazas.</p>
+      <p>Hemos recuperado tu reserva de {activityName}. Puedes continuar con la misma referencia, sin bloquear nuevas plazas.</p>
       <Button onClick={() => navigate(`/pago/${recoveredToken}`)}>Retomar mi reserva</Button>
       <p className="text-sm text-muted-foreground">La disponibilidad y el estado del pago se comprobarán de nuevo al continuar.</p>
     </section>,
@@ -359,14 +373,21 @@ export default function ReservarActividad() {
     <div className="space-y-8">
       <header>
         <p className="mb-2 text-sm font-semibold uppercase text-primary">
-          {activity.categoryLabel} · {activity.zone}
+          {activity.categoryLabel} · {sheet.zone || activity.zone}
         </p>
         <h1 className="font-heading text-4xl font-extrabold leading-[1.08] text-foreground sm:text-5xl lg:text-[3.25rem]">{isEventBooking ? "Completa tu reserva" : "Solicita tu fecha"}</h1>
-        <p className="mt-4 font-heading text-xl font-bold text-foreground">{activity.name}</p>
+        <p className="mt-4 font-heading text-xl font-bold text-foreground">{activityName}</p>
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-base text-muted-foreground">
           {form.date && <span className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-primary" />{new Date(`${form.date}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}</span>}
           <span className="flex items-center gap-2"><Users className="h-5 w-5 text-primary" />{form.participants} participante(s)</span>
         </div>
+        {!isEventBooking && (
+          <dl className="mt-7 border-y border-border py-5 text-sm" data-testid="request-tariff">
+            <dt className="text-sm font-semibold uppercase text-muted-foreground">{sheet.price ? "Tarifa orientativa por persona" : "Tarifa"}</dt>
+            <dd className="mt-1 font-heading text-3xl font-extrabold leading-none text-primary">{priceText(sheet)}</dd>
+            <dd className="mt-2 text-muted-foreground">Solicitud sin cobro: no se paga nada ahora.</dd>
+          </dl>
+        )}
         {isEventBooking && (
           <dl className="mt-7 space-y-3 border-y border-border py-6 text-sm">
             <div>
@@ -562,7 +583,7 @@ export default function ReservarActividad() {
           onClick={submit}
         >
           {submitting && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
-          {isEventBooking ? `Pagar señal de ${euros(deposit)}` : "SOLICITAR DISPONIBILIDAD "}
+          {isEventBooking ? `Pagar señal de ${euros(deposit)}` : "Solicitar fecha"}
         </Button>
       </div>
     </div>,
