@@ -11,6 +11,8 @@ interface Props {
   slug: string;
   /** Texto del importe orientativo ya resuelto por la ficha («55 €», «Precio a consultar»). */
   priceLabel: string;
+  /** «Precio por persona» (salidas reservables) o «Tarifa orientativa por persona». */
+  priceCaption: string;
   /** true mientras se comprueba la tarifa: no se enseña ninguna cifra. */
   pricePending: boolean;
   /** Salidas programadas con plazas (reales) y su estado de carga. */
@@ -24,13 +26,13 @@ interface Props {
  * Panel lateral de reserva (escritorio): precio real, próximas salidas con plazas
  * reales y CTA. Nunca inventa disponibilidad: sin salidas, propone solicitar fecha.
  */
-export function ActivityBookingPanel({ category, slug, priceLabel, pricePending, openEvents, eventsLoading: loading, cta, whatsappUrl }: Props) {
+export function ActivityBookingPanel({ category, slug, priceLabel, priceCaption, pricePending, openEvents, eventsLoading: loading, cta, whatsappUrl }: Props) {
   const bookingUrl = `/reservar/${category}/${slug}`;
   const open = openEvents.slice(0, 3);
 
   return (
     <div className="rounded-lg border border-border bg-card p-5 shadow-card">
-      <p className="text-sm text-muted-foreground">Precio por persona</p>
+      <p data-testid="panel-price-caption" className="text-sm text-muted-foreground">{priceCaption}</p>
       {pricePending
         ? <div data-testid="price-pending" aria-label="Comprobando tarifa" className="mt-1 h-9 w-32 animate-pulse rounded-md bg-muted" />
         : <p data-testid="panel-price" className="mt-1 text-3xl font-extrabold text-primary">{priceLabel}</p>}

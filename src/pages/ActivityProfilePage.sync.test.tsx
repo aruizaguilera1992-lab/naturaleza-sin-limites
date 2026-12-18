@@ -57,6 +57,7 @@ it("Alfarnatura: ficha, acordeones y botones usan lo guardado en el panel", asyn
   expect(within(facts).getByText("K2")).toBeInTheDocument();
   expect(within(facts).getByText("1–2 h")).toBeInTheDocument();
   expect(screen.getByTestId("panel-price")).toHaveTextContent("35 €");
+  expect(screen.getByTestId("panel-price-caption")).toHaveTextContent("Tarifa orientativa por persona");
   expect(screen.getByTestId("mobile-price")).toHaveTextContent("35 €");
   expect(screen.getByText("Dos puentes colgantes")).toBeInTheDocument();
   expect(screen.getByText("No tener vértigo")).toBeInTheDocument();
@@ -80,7 +81,13 @@ it("con salidas con plazas, escritorio y móvil ofrecen «Reservar plaza» y la 
   await screen.findByTestId("activity-facts");
   expect(screen.getAllByRole("link", { name: "Reservar plaza" })).toHaveLength(2);
   expect(screen.getByRole("link", { name: /Reservar salida del/ })).toHaveTextContent("42 €");
-  expect(screen.getByTestId("panel-price")).toHaveTextContent("35 €");
+  // Junto a «Reservar plaza» se enseña lo que se cobra (42 €), no la tarifa del catálogo (35 €).
+  expect(screen.getByTestId("panel-price")).toHaveTextContent("42 €");
+  expect(screen.getByTestId("panel-price-caption")).toHaveTextContent("Precio por persona");
+  expect(screen.getByTestId("mobile-price")).toHaveTextContent("42 €");
+  fireEvent.click(screen.getByRole("button", { name: "Preguntas frecuentes" }));
+  expect(mainText()).toContain("42 € por persona");
+  expect(mainText()).not.toMatch(/35 ?€/);
 });
 
 it("precio vaciado en el panel: «Precio a consultar», sin recuperar los 35 €", async () => {

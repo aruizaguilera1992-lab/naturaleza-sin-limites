@@ -12,7 +12,7 @@ import { getActivityCatalogImage, getActivityProfile, getRelatedProfiles, isSell
 import { useCatalogForOuting } from '@/hooks/useCatalogForOuting';
 import { useActivityEvents } from '@/hooks/useActivityEvents';
 import { useOutingPhotoState } from '@/hooks/useOutingPhoto';
-import { mergeActivitySheet, priceText } from '@/lib/catalogSync';
+import { buildOutingFaqs, formatEuros, mergeActivitySheet, priceText } from '@/lib/catalogSync';
 import { bookingCta } from '@/lib/bookingCta';
 import { safeVideoEmbed } from '@/lib/safeVideo';
 import { getActivityMedia, getActivityMediaCollection } from '@/data/activityMedia';
@@ -59,11 +59,21 @@ export default function ActivityProfilePage() {
 
   const sheet = mergeActivitySheet(activity, override, state);
   const loading = state === 'loading';
-  const pricePending = sheet.priceSource === 'pending';
-  const priceLabel = priceText(sheet);
   const openEvents = eventsLoading ? [] : events.filter((e) => !e.isFull);
   // Solo un producto activo (con tarifa propia) admite solicitud de fecha; el resto, consulta.
   const cta = bookingCta({ bookable: isSellable(activity), openDates: openEvents.length, loading: eventsLoading });
+
+  // Con plazas reservables manda el precio real de esas salidas (el que se cobra);
+  // sin ellas, la tarifa del catálogo se enseña como orientativa.
+  const outingPrices = openEvents.map((e) => e.pricePerPerson).filter((v): v is number => typeof v === 'number' && v > 0);
+  const fromOutings = cta.kind === 'book' && outingPrices.length > 0;
+  const outingPrice = fromOutings ? Math.min(...outingPrices) : null;
+  const shownPrice = fromOutings ? outingPrice : sheet.price;
+  const pricePending = !fromOutings && sheet.priceSource === 'pending';
+  const priceLabel = fromOutings
+    ? `${outingPrices.some((v) => v !== outingPrice) ? 'Desde ' : ''}${formatEuros(outingPrice!)}`
+    : priceText(sheet);
+  const priceCaption = !fromOutings && sheet.price ? 'Tarifa orientativa por persona' : 'Precio por persona';
 
   const related = getRelatedProfiles(activity);
   const canonical = `${SITE_URL}/actividades/${activity.category}/${activity.slug}`;
@@ -77,10 +87,10 @@ export default function ActivityProfilePage() {
     sheet.duration && `Duración: ${sheet.duration}.`,
     sheet.grade && `Grado ${sheet.grade}.`,
     ageText && `${ageText}.`,
-    sheet.price ? `${priceLabel} por persona.` : '',
+    shownPrice ? `${priceLabel} por persona.` : '',
     'Consulta requisitos y fechas.',
   ].filter(Boolean) as string[], 155) || `${sheet.title}.`;
-  const numericPrice = sheet.price ?? undefined;
+  const numericPrice = shownPrice ?? undefined;
   const whatsappBase = 'https://wa.me/34685609542?text=';
   const consultUrl = `${whatsappBase}${encodeURIComponent(`Hola, quiero consultar disponibilidad de ${sheet.title}, en ${sheet.zone}.`)}`;
   const sourceMedia = getActivityMedia(activity.slug);
@@ -99,7 +109,9 @@ export default function ActivityProfilePage() {
     ? { ...baseGallery, images: [{ src: ownPhoto, alt: sheet.title, sourceUrl: canonical, sourceTitle: sheet.title, license: 'Fotografía propia de Naturaleza Sin Límites', status: 'propia' as const }] }
     : baseGallery;
   const videoEmbed = safeVideoEmbed(sheet.videoUrl);
-  const faqs = sheet.faqs;
+  const faqs = fromOutings
+    ? buildOutingFaqs({ ...sheet, price: outingPrice, priceSource: 'outing' }, { place: sheet.zone, province: sheet.province })
+    : sheet.faqs;
 
   const structuredData = loading ? [] : [
     { '@context': 'https://schema.org', '@type': 'Product', name: sheet.title, description: metaDescription, category: activity.categoryLabel, image: !ownPhoto && !activity.photoPending && activity.image.startsWith('http') ? activity.image : undefined, url: canonical, brand: { '@type': 'Brand', name: brand }, ...(numericPrice ? { offers: { '@type': 'Offer', priceCurrency: 'EUR', price: numericPrice, availability: 'https://schema.org/LimitedAvailability', url: canonical } } : {}) },
@@ -279,12 +291,12 @@ export default function ActivityProfilePage() {
 
           {/* RESERVA: panel lateral sticky con precio, fechas y plazas reales */}
           <aside className="hidden min-w-0 lg:sticky lg:top-32 lg:block lg:self-start">
-            <ActivityBookingPanel category={activity.category} slug={activity.slug} priceLabel={priceLabel} pricePending={pricePending} openEvents={openEvents} eventsLoading={eventsLoading} cta={cta} whatsappUrl={consultUrl} />
+            <ActivityBookingPanel category={activity.category} slug={activity.slug} priceLabel={priceLabel} priceCaption={priceCaption} pricePending={pricePending} openEvents={openEvents} eventsLoading={eventsLoading} cta={cta} whatsappUrl={consultUrl} />
           </aside>
         </div>
       </main>
       <Footer />
-      <MobileBookingBar priceLabel={priceLabel} pricePending={pricePending} category={activity.category} slug={activity.slug} cta={cta} whatsappUrl={consultUrl} />
+      <MobileBookingBar priceLabel={priceLabel} orientative={priceCaption.startsWith('Tarifa')} pricePending={pricePending} category={activity.category} slug={activity.slug} cta={cta} whatsappUrl={consultUrl} />
       <div className="hidden lg:block"><WhatsAppButton /></div><ScrollToTop />
     </div>
   );

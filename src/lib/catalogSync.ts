@@ -428,7 +428,7 @@ export function buildOutingFaqs(
     },
     {
       question: "¿Cuánto cuesta y cómo se paga?",
-      answer: `${s.price ? `${formatEuros(s.price)} por persona` : "El precio se confirma al cerrar la salida"}. La plaza se confirma con una señal del 30 %; el resto se abona antes de la actividad por Bizum, en efectivo o por el enlace de pago.`,
+      answer: `${s.price ? `${s.priceSource === "catalog" || s.priceSource === "profile" ? "Tarifa orientativa: " : ""}${formatEuros(s.price)} por persona` : "El precio se confirma al cerrar la salida"}. La plaza se confirma con una señal del 30 %; el resto se abona antes de la actividad por Bizum, en efectivo o por el enlace de pago.`,
     },
     {
       question: "¿Cuántas personas forman el grupo?",
