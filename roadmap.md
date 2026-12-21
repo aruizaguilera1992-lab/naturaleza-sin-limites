@@ -1,5 +1,11 @@
 # Roadmap
 
+## Inglés · páginas clave
+- [x] Añadir cinco páginas inglesas con ofertas existentes y contacto traducido.
+- [x] Selector ES/EN, metadatos cruzados y sitemap.
+- [x] Comprobar navegación, formulario y SEO en escritorio y móvil; 13 pruebas específicas y envío simulado sin mensajes reales. Sin publicar.
+- Alcance: blog, calendario, área personal, textos legales y correos automáticos siguen en español; indexación real pendiente de publicación.
+
 ## Correcciones Sprint 3 antes de integrar (14/12/2026)
 - [x] Migraciones aditivas 0061–0063: fechas ISO/date reales, elegibilidad de pago, email verificado en helpers, entornos, solicitudes simultáneas seguras y señal privada legítima.
 - [x] Mi cuenta: bloquear canceladas, incidencias, revisiones, saldos cero y precios no fiables; conservar señales iniciales válidas.

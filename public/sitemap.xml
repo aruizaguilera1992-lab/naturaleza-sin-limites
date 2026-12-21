@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://naturalezasinlimites.es/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>https://naturalezasinlimites.es/</loc><xhtml:link rel="alternate" hreflang="es" href="https://naturalezasinlimites.es/" /><xhtml:link rel="alternate" hreflang="en" href="https://naturalezasinlimites.es/en" /><xhtml:link rel="alternate" hreflang="x-default" href="https://naturalezasinlimites.es/" /></url>
   <url><loc>https://naturalezasinlimites.es/actividades</loc></url>
-  <url><loc>https://naturalezasinlimites.es/barranquismo</loc></url>
+  <url><loc>https://naturalezasinlimites.es/barranquismo</loc><xhtml:link rel="alternate" hreflang="es" href="https://naturalezasinlimites.es/barranquismo" /><xhtml:link rel="alternate" hreflang="en" href="https://naturalezasinlimites.es/en/canyoning" /><xhtml:link rel="alternate" hreflang="x-default" href="https://naturalezasinlimites.es/barranquismo" /></url>
   <url><loc>https://naturalezasinlimites.es/escalada</loc></url>
-  <url><loc>https://naturalezasinlimites.es/vias-ferratas</loc></url>
-  <url><loc>https://naturalezasinlimites.es/espeleologia</loc></url>
+  <url><loc>https://naturalezasinlimites.es/vias-ferratas</loc><xhtml:link rel="alternate" hreflang="es" href="https://naturalezasinlimites.es/vias-ferratas" /><xhtml:link rel="alternate" hreflang="en" href="https://naturalezasinlimites.es/en/via-ferratas" /><xhtml:link rel="alternate" hreflang="x-default" href="https://naturalezasinlimites.es/vias-ferratas" /></url>
+  <url><loc>https://naturalezasinlimites.es/espeleologia</loc><xhtml:link rel="alternate" hreflang="es" href="https://naturalezasinlimites.es/espeleologia" /><xhtml:link rel="alternate" hreflang="en" href="https://naturalezasinlimites.es/en/caving" /><xhtml:link rel="alternate" hreflang="x-default" href="https://naturalezasinlimites.es/espeleologia" /></url>
   <url><loc>https://naturalezasinlimites.es/vertigo-sapiens</loc></url>
   <url><loc>https://naturalezasinlimites.es/blog</loc></url>
   <url><loc>https://naturalezasinlimites.es/quienes-somos</loc></url>
-  <url><loc>https://naturalezasinlimites.es/contacto</loc></url>
+  <url><loc>https://naturalezasinlimites.es/contacto</loc><xhtml:link rel="alternate" hreflang="es" href="https://naturalezasinlimites.es/contacto" /><xhtml:link rel="alternate" hreflang="en" href="https://naturalezasinlimites.es/en/contact" /><xhtml:link rel="alternate" hreflang="x-default" href="https://naturalezasinlimites.es/contacto" /></url>
   <url><loc>https://naturalezasinlimites.es/actividades/barranquismo/guadalmina</loc></url>
   <url><loc>https://naturalezasinlimites.es/actividades/barranquismo/sima-diablo</loc></url>
   <url><loc>https://naturalezasinlimites.es/actividades/barranquismo/barranco-blanco</loc></url>
@@ -57,4 +57,9 @@
   <url><loc>https://naturalezasinlimites.es/actividades/vias-ferratas/ferrata-carcauz-vicar</loc></url>
   <url><loc>https://naturalezasinlimites.es/actividades/vias-ferratas/ferrata-castillo-locubin</loc></url>
   <url><loc>https://naturalezasinlimites.es/actividades/vias-ferratas/ferrata-monte-hacho</loc></url>
+  <url><loc>https://naturalezasinlimites.es/en</loc><xhtml:link rel="alternate" hreflang="es" href="https://naturalezasinlimites.es/" /><xhtml:link rel="alternate" hreflang="en" href="https://naturalezasinlimites.es/en" /><xhtml:link rel="alternate" hreflang="x-default" href="https://naturalezasinlimites.es/" /></url>
+  <url><loc>https://naturalezasinlimites.es/en/canyoning</loc><xhtml:link rel="alternate" hreflang="es" href="https://naturalezasinlimites.es/barranquismo" /><xhtml:link rel="alternate" hreflang="en" href="https://naturalezasinlimites.es/en/canyoning" /><xhtml:link rel="alternate" hreflang="x-default" href="https://naturalezasinlimites.es/barranquismo" /></url>
+  <url><loc>https://naturalezasinlimites.es/en/via-ferratas</loc><xhtml:link rel="alternate" hreflang="es" href="https://naturalezasinlimites.es/vias-ferratas" /><xhtml:link rel="alternate" hreflang="en" href="https://naturalezasinlimites.es/en/via-ferratas" /><xhtml:link rel="alternate" hreflang="x-default" href="https://naturalezasinlimites.es/vias-ferratas" /></url>
+  <url><loc>https://naturalezasinlimites.es/en/caving</loc><xhtml:link rel="alternate" hreflang="es" href="https://naturalezasinlimites.es/espeleologia" /><xhtml:link rel="alternate" hreflang="en" href="https://naturalezasinlimites.es/en/caving" /><xhtml:link rel="alternate" hreflang="x-default" href="https://naturalezasinlimites.es/espeleologia" /></url>
+  <url><loc>https://naturalezasinlimites.es/en/contact</loc><xhtml:link rel="alternate" hreflang="es" href="https://naturalezasinlimites.es/contacto" /><xhtml:link rel="alternate" hreflang="en" href="https://naturalezasinlimites.es/en/contact" /><xhtml:link rel="alternate" hreflang="x-default" href="https://naturalezasinlimites.es/contacto" /></url>
 </urlset>

@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Mail, Phone, MapPin, MessageCircle, LockKeyhole } from "lucide-react";
 import { LOGO_SRC } from "@/lib/site";
+import { isEnglishPath, languagePages } from "@/lib/languages";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useCookieConsent } from "@/context/CookieConsentContext";
 
 const navLinks = [
@@ -32,6 +34,10 @@ const socialLinks = [
 export function Footer() {
   const navigate = useNavigate();
   const location = useLocation();
+  const english = isEnglishPath(location.pathname);
+  const home = english ? "/en" : "/";
+  const links = english ? languagePages.map(p => ({ href: p.en, label: p.label })) : navLinks;
+  const activityLinks = english ? links.slice(1, 4) : activities;
   const { openPreferences } = useCookieConsent();
   const [registry, setRegistry] = useState<string | null>(null);
 
@@ -72,10 +78,10 @@ export function Footer() {
   };
 
   const handleLogoClick = () => {
-    if (location.pathname === "/") {
+    if (location.pathname === home) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
-      navigate("/");
+      navigate(home);
     }
   };
 
@@ -95,14 +101,13 @@ export function Footer() {
               />
             </button>
             <p className="text-muted-foreground text-sm leading-relaxed mb-6">
-              Proyecto de guiado y entrenamiento en deportes de aventura en Málaga. Pasión por la aventura, compromiso
-              con la seguridad.
+              {english ? "Guided adventure sports and training in Malaga. A passion for adventure and a commitment to safety." : <>Proyecto de guiado y entrenamiento en deportes de aventura en Málaga. Pasión por la aventura, compromiso con la seguridad.</>}
             </p>
             <div className="flex gap-4">
               {socialLinks.map((social) => (
                 <a
                   key={social.label}
-                  href={social.href}
+                  href={english && social.label === "WhatsApp" ? `https://wa.me/34685609542?text=${encodeURIComponent("Hi! I would like information about your adventure activities in Malaga.")}` : social.href}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="p-2 bg-muted rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
@@ -116,9 +121,9 @@ export function Footer() {
 
           {/* Navigation */}
           <div>
-            <h4 className="font-heading font-semibold text-foreground mb-4">Navegación</h4>
+            <h4 className="font-heading font-semibold text-foreground mb-4">{english ? 'Explore' : 'Navegación'}</h4>
             <ul className="space-y-3">
-              {navLinks.map((link) => (
+              {links.map((link) => (
                 <li key={link.href}>
                   {link.href.startsWith("/#") ? (
                     <button
@@ -143,9 +148,9 @@ export function Footer() {
 
           {/* Activities */}
           <div>
-            <h4 className="font-heading font-semibold text-foreground mb-4">Actividades</h4>
+            <h4 className="font-heading font-semibold text-foreground mb-4">{english ? 'Activities' : 'Actividades'}</h4>
             <ul className="space-y-3">
-              {activities.map((activity) => (
+              {activityLinks.map((activity) => (
                 <li key={activity.label}>
                   <Link
                     to={activity.href}
@@ -160,7 +165,7 @@ export function Footer() {
 
           {/* Contact */}
           <div>
-            <h4 className="font-heading font-semibold text-foreground mb-4">Contacto</h4>
+            <h4 className="font-heading font-semibold text-foreground mb-4">{english ? 'Contact' : 'Contacto'}</h4>
             <ul className="space-y-4">
               <li className="flex items-start gap-3">
                 <Mail className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
@@ -182,7 +187,7 @@ export function Footer() {
               </li>
               <li className="flex items-start gap-3">
                 <MapPin className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
-                <span className="text-muted-foreground text-sm">Málaga, Andalucía, España</span>
+                <span className="text-muted-foreground text-sm">{english ? 'Malaga, Andalusia, Spain' : 'Málaga, Andalucía, España'}</span>
               </li>
             </ul>
           </div>
@@ -192,23 +197,23 @@ export function Footer() {
         <div className="mt-12 pt-8 border-t border-border">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
             <div className="text-center md:text-left">
-              <p className="text-muted-foreground text-sm">© 2026 Naturaleza Sin Límites - Turismo activo sostenible y entrenamiento funcional en deportes de aventura</p>
+              <div className="mb-4"><LanguageSwitcher /></div>
+              <p className="text-muted-foreground text-sm">{english ? "© 2026 Naturaleza Sin Límites — Sustainable adventure tourism and functional training" : "© 2026 Naturaleza Sin Límites - Turismo activo sostenible y entrenamiento funcional en deportes de aventura"}</p>
               {registry && (
                 <p className="text-muted-foreground text-xs mt-1">
-                  Registro de Turismo Activo de Andalucía: {registry}
+                  {english ? "Andalusian adventure tourism register: " : "Registro de Turismo Activo de Andalucía: "}{registry}
                 </p>
               )}
               <div className="mt-4 flex flex-col items-center gap-3 md:items-start">
                 <p className="max-w-prose text-xs leading-relaxed text-muted-foreground">
-                  Proyecto financiado por el Instituto Andaluz de la Juventud (Junta de Andalucía) a través de las
-                  ayudas al emprendimiento juvenil,{" "}
+                  {english ? "Project funded by the Instituto Andaluz de la Juventud (Junta de Andalucía) through its youth entrepreneurship grants, " : "Proyecto financiado por el Instituto Andaluz de la Juventud (Junta de Andalucía) a través de las ayudas al emprendimiento juvenil, "}
                   <a
                     href="https://www.juntadeandalucia.es/servicios/sede/tramites/procedimientos/detalle/8577.html"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-primary hover:underline"
                   >
-                    Programa «Innovactiva»
+                    {english ? "Innovactiva programme" : "Programa «Innovactiva»"}
                   </a>
                   .
                 </p>
@@ -232,16 +237,16 @@ export function Footer() {
             </div>
             <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
               <Link to="/privacidad" className="hover:text-primary transition-colors">
-                Política de Privacidad
+                {english ? 'Privacy policy (Spanish)' : 'Política de Privacidad'}
               </Link>
               <Link to="/terminos" className="hover:text-primary transition-colors">
-                Términos y Condiciones
+                {english ? 'Terms and conditions (Spanish)' : 'Términos y Condiciones'}
               </Link>
               <Link to="/cookies" className="hover:text-primary transition-colors">
-                Política de Cookies
+                {english ? 'Cookie policy (Spanish)' : 'Política de Cookies'}
               </Link>
               <button onClick={openPreferences} className="hover:text-primary transition-colors">
-                Configurar cookies
+                {english ? 'Cookie settings' : 'Configurar cookies'}
               </button>
               <Link to="/login?next=/admin" aria-label="Acceso a gestión" className="inline-flex min-h-11 items-center gap-2 rounded-md px-1 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <LockKeyhole aria-hidden="true" className="h-4 w-4" />

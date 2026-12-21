@@ -1,5 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { absoluteUrl, DEFAULT_OG_IMAGE } from '@/lib/site';
+import { isEnglishPath, languagePair } from '@/lib/languages';
 
 interface SeoProps {
   /** Título completo de la pestaña y de los resultados de búsqueda. */
@@ -21,12 +22,20 @@ interface SeoProps {
 export function Seo({ title, description, path, noindex = false, type = 'website', image = DEFAULT_OG_IMAGE }: SeoProps) {
   const url = absoluteUrl(path);
   const imageUrl = absoluteUrl(image);
+  const pair = noindex ? undefined : languagePair(path);
+  const english = isEnglishPath(path);
 
   return (
     <Helmet>
+      <html lang={english ? 'en' : 'es'} />
       <title>{title}</title>
       <meta name="description" content={description} />
       <link rel="canonical" href={url} />
+      {pair && <link rel="alternate" hrefLang="es" href={absoluteUrl(pair.es)} />}
+      {pair && <link rel="alternate" hrefLang="en" href={absoluteUrl(pair.en)} />}
+      {pair && <link rel="alternate" hrefLang="x-default" href={absoluteUrl(pair.es)} />}
+      <meta property="og:locale" content={english ? 'en_GB' : 'es_ES'} />
+      {pair && <meta property="og:locale:alternate" content={english ? 'es_ES' : 'en_GB'} />}
       <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />
       <meta property="og:type" content={type} />

@@ -1,8 +1,11 @@
 import { motion } from 'framer-motion';
+import { useLocation } from 'react-router-dom';
+import { isEnglishPath } from '@/lib/languages';
 
 export function WhatsAppButton() {
+  const english = isEnglishPath(useLocation().pathname);
   const phoneNumber = '34685609542';
-  const message = encodeURIComponent('¡Hola! Me gustaría obtener información sobre vuestras actividades de aventura.');
+  const message = encodeURIComponent(english ? "Hi! I'd like information about your adventure activities in Malaga." : '¡Hola! Me gustaría obtener información sobre vuestras actividades de aventura.');
   const whatsappUrl = `https://wa.me/${phoneNumber}?text=${message}`;
 
   return (
@@ -16,7 +19,7 @@ export function WhatsAppButton() {
       whileHover={{ scale: 1.1 }}
       whileTap={{ scale: 0.95 }}
       className="fixed bottom-6 left-6 z-50 flex items-center justify-center w-11 h-11 bg-[#25D366] rounded-full shadow-[0_12px_28px_-6px_rgba(37,211,102,0.6)] hover:shadow-[0_16px_36px_-6px_rgba(37,211,102,0.75)] transition-all duration-300 active:scale-95"
-      aria-label="Contactar por WhatsApp"
+      aria-label={english ? 'Contact via WhatsApp' : 'Contactar por WhatsApp'}
     >
       {/* Official WhatsApp glyph */}
       <svg className="relative z-10 h-6 w-6 text-white drop-shadow-md" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">

@@ -40,6 +40,8 @@ import MiCuenta from "./pages/MiCuenta";
 import ActivityProfilePage from "./pages/ActivityProfilePage";
 import NotFound from "./pages/NotFound";
 import NewsletterAccion from "./pages/NewsletterAccion";
+import EnglishPage from "./pages/EnglishPage";
+import { EnglishLayout } from "./components/EnglishLayout";
 
 
 const queryClient = new QueryClient();
@@ -70,6 +72,13 @@ const App = () => (
             <AuthRedirectHandler>
             <Routes>
             <Route path="/" element={<Index />} />
+            <Route path="/en" element={<EnglishLayout />}>
+              <Route index element={<EnglishPage page="home" />} />
+              <Route path="canyoning" element={<EnglishPage page="canyoning" />} />
+              <Route path="via-ferratas" element={<EnglishPage page="ferratas" />} />
+              <Route path="caving" element={<EnglishPage page="caving" />} />
+              <Route path="contact" element={<EnglishPage page="contact" />} />
+            </Route>
             <Route path="/newsletter" element={<NewsletterAccion />} />
             <Route path="/actividades" element={<Actividades />} />
             <Route path="/calendario" element={<Calendario />} />

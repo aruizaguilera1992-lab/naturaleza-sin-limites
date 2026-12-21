@@ -30,7 +30,10 @@ const contactItems = [
   },
 ];
 
-export function ContactInfoSection() {
+export function ContactInfoSection({ language = 'es' }: { language?: 'es' | 'en' }) {
+  const english = language === 'en';
+  const t = (es: string, en: string) => english ? en : es;
+  const items = contactItems.map(item => ({ ...item, label: t(item.label, ({ 'Correo electrónico': 'Email', 'WhatsApp / Teléfono': 'WhatsApp / Phone', 'Instagram': 'Instagram', 'Zona principal': 'Main area' } as Record<string, string>)[item.label]), value: item.href ? item.value : t(item.value, 'Malaga and the surrounding area') }));
   const { consent, openPreferences } = useCookieConsent();
   return (
     <section className="py-20 md:py-28 bg-muted/40">
@@ -46,22 +49,21 @@ export function ContactInfoSection() {
               className="mb-10"
             >
               <p className="text-primary font-heading font-bold uppercase tracking-[0.2em] text-base sm:text-lg mb-3">
-                Contacto directo
+                {t('Contacto directo', 'Direct contact')}
               </p>
               <h2 className="font-heading text-4xl sm:text-5xl md:text-6xl font-extrabold uppercase tracking-tight text-foreground mb-6 leading-tight">
-                ¿En cuánto me contestas?
+                {t('¿En cuánto me contestas?', 'A personal reply')}
               </h2>
               <p className="text-2xl sm:text-3xl font-heading font-bold text-foreground mb-4">
-                En 24–48 h laborables, personalmente.
+                {t('En 24–48 h laborables, personalmente.', 'Within 24–48 working hours.')}
               </p>
               <p className="text-lg text-muted-foreground leading-relaxed mb-6">
-                Contesto yo mismo a todos los mensajes. Si no sabes qué actividad elegir, cuéntame tu
-                experiencia y te oriento sin compromiso.
+                {t('Contesto yo mismo a todos los mensajes. Si no sabes qué actividad elegir, cuéntame tu experiencia y te oriento sin compromiso.', 'I answer every message myself. Tell me about your experience and I will help you choose an activity, with no obligation.')}
               </p>
             </motion.div>
 
             <div className="grid sm:grid-cols-2 gap-4">
-              {contactItems.map((item, index) => (
+              {items.map((item, index) => (
                 <motion.div
                   key={item.label}
                   initial={{ opacity: 0, y: 20 }}
@@ -114,19 +116,19 @@ export function ContactInfoSection() {
                 allowFullScreen
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
-                title="Ubicación - Málaga y entorno"
+                title={t('Ubicación - Málaga y entorno', 'Location — Malaga and the surrounding area')}
               />
             ) : (
               <div className="p-10">
                 <MapPin className="w-12 h-12 text-primary mx-auto mb-4" aria-hidden="true" />
                 <p className="font-heading font-bold text-lg uppercase mb-4 text-foreground">
-                  Mapa de la zona
+                  {t('Mapa de la zona', 'Our area')}
                 </p>
                 <p className="text-muted-foreground text-sm max-w-xs mx-auto mb-6">
-                  El mapa de Google se carga al aceptar las cookies de contenido externo (marketing).
+                  {t('El mapa de Google se carga al aceptar las cookies de contenido externo (marketing).', 'The Google map loads only after you accept external-content (marketing) cookies.')}
                 </p>
                 <Button type="button" variant="outline" onClick={openPreferences}>
-                  Configurar cookies para ver el mapa
+                  {t('Configurar cookies para ver el mapa', 'Cookie settings for the map')}
                 </Button>
               </div>
             )}

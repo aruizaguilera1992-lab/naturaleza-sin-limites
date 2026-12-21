@@ -18,7 +18,16 @@ const HERO_PHRASES: { text: string; big?: boolean }[] = [
 
 const PHRASE_HOLD_MS = 3400;
 
-export function HeroSection() {
+export function HeroSection({ language = 'es' }: { language?: 'es' | 'en' }) {
+  const english = language === 'en';
+  const phrases = english ? [
+    { text: 'Discover the outdoors in Malaga and the Costa del Sol' },
+    { text: 'Adventure and unforgettable experiences', big: true },
+    { text: 'Small groups', big: true },
+    { text: 'Nature at its best', big: true },
+    { text: 'Memories that stay with you', big: true },
+  ] : HERO_PHRASES;
+  const description = english ? phrases.map(p => p.text).join('. ') : HERO_DESCRIPTION_FULL;
   const [reduceMotion, setReduceMotion] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
@@ -74,7 +83,7 @@ export function HeroSection() {
         }} className="text-hero font-heading mb-6 sr-only lg:not-sr-only">
             Naturaleza Sin Límites
             <span className="block text-gradient mt-2">
-              Vive la Aventura
+              {english ? 'Live the Adventure' : 'Vive la Aventura'}
             </span>
           </motion.h1>
 
@@ -91,11 +100,11 @@ export function HeroSection() {
         }} className="mb-6">
             {reduceMotion ? (
               <p className="text-hero-sub text-foreground/80 max-w-2xl mx-auto">
-                {HERO_DESCRIPTION_FULL}
+                {description}
               </p>
             ) : (
               <>
-                <p className="sr-only">{HERO_DESCRIPTION_FULL}</p>
+                <p className="sr-only">{description}</p>
                 <div aria-hidden="true" className="max-w-2xl mx-auto grid min-h-[7.5rem] sm:min-h-[5.5rem] md:min-h-[4.5rem] place-items-center">
                   <AnimatePresence mode="sync">
                     <motion.span
@@ -105,12 +114,12 @@ export function HeroSection() {
                       exit={{ opacity: 0, scale: 1.04, filter: 'blur(6px)' }}
                       transition={{ duration: 0.6, ease: 'easeOut' }}
                       className={`col-start-1 row-start-1 block font-heading leading-tight text-foreground/95 will-change-transform ${
-                        HERO_PHRASES[phraseIndex].big
+                        phrases[phraseIndex].big
                           ? 'text-3xl sm:text-4xl md:text-5xl'
                           : 'text-xl sm:text-2xl md:text-3xl'
                       }`}
                     >
-                      {HERO_PHRASES[phraseIndex].text}
+                      {phrases[phraseIndex].text}
                     </motion.span>
                   </AnimatePresence>
                 </div>
@@ -130,7 +139,7 @@ export function HeroSection() {
           delay: 1,
           duration: 0.6
         }} className="mt-16 flex justify-center">
-            <TrustBadgeTicker reduceMotion={reduceMotion} />
+            <TrustBadgeTicker reduceMotion={reduceMotion} english={english} />
           </motion.div>
         </motion.div>
       </div>
@@ -144,13 +153,14 @@ const TRUST_BADGES = [
   { text: 'Compromiso con la seguridad', icon: ShieldCheck },
 ];
 
-function TrustBadgeTicker({ reduceMotion }: { reduceMotion: boolean }) {
+function TrustBadgeTicker({ reduceMotion, english }: { reduceMotion: boolean; english: boolean }) {
   const [index, setIndex] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => setIndex((i) => (i + 1) % TRUST_BADGES.length), 3000);
     return () => window.clearInterval(id);
   }, []);
-  const { text, icon: Icon } = TRUST_BADGES[index];
+  const { text: originalText, icon: Icon } = TRUST_BADGES[index];
+  const text = english ? ['Technical mountain training', 'A passion for adventure', 'Committed to safety'][index] : originalText;
   return (
     <div className="relative w-full max-w-sm overflow-hidden" aria-live="polite">
       <AnimatePresence mode="wait" initial={false}>

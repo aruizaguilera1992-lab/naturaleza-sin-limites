@@ -1,9 +1,11 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useCookieConsent } from '@/context/CookieConsentContext';
 import { Button } from '@/components/ui/button';
 import { Cookie } from 'lucide-react';
+import { isEnglishPath } from '@/lib/languages';
 
 export function CookieBanner() {
+  const english = isEnglishPath(useLocation().pathname);
   const { hasChoice, acceptAll, rejectAll, openPreferences } = useCookieConsent();
 
   if (hasChoice) return null;
@@ -16,12 +18,14 @@ export function CookieBanner() {
           <div>
             <h3 className="font-heading font-semibold text-foreground text-sm mb-1">Cookies</h3>
             <p className="text-muted-foreground text-xs leading-relaxed">
+              {english ? <>We use our own and third-party cookies to analyse site usage, personalise content and show relevant advertising. You can accept, reject or adjust your preferences at any time. See our <Link to="/cookies" className="text-primary hover:underline">cookie policy (Spanish)</Link> and <Link to="/privacidad" className="text-primary hover:underline">privacy policy (Spanish)</Link>.</> : <>
               Utilizamos cookies propias y de terceros para analizar el uso del sitio, personalizar
               contenido y mostrarte publicidad relevante. Puedes aceptar, rechazar o configurar tus
               preferencias en cualquier momento. Más información en la{' '}
               <Link to="/cookies" className="text-primary hover:underline">Política de Cookies</Link>{' '}
               y la{' '}
-              <Link to="/privacidad" className="text-primary hover:underline">Política de Privacidad</Link>.
+              <Link to="/privacidad" className="text-primary hover:underline">Política de Privacidad</Link>.              </>}
+
             </p>
           </div>
         </div>
@@ -32,7 +36,7 @@ export function CookieBanner() {
             onClick={rejectAll}
             className="w-full sm:w-auto"
           >
-            Rechazar
+            {english ? 'Reject' : 'Rechazar'}
           </Button>
           <Button
             variant="outline"
@@ -40,14 +44,14 @@ export function CookieBanner() {
             onClick={openPreferences}
             className="w-full sm:w-auto"
           >
-            Configurar
+            {english ? 'Settings' : 'Configurar'}
           </Button>
           <Button
             size="sm"
             onClick={acceptAll}
             className="w-full sm:w-auto"
           >
-            Aceptar
+            {english ? 'Accept' : 'Aceptar'}
           </Button>
         </div>
       </div>

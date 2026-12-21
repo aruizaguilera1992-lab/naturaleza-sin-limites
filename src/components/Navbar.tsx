@@ -4,6 +4,8 @@ import { Menu, X, UserRound } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { LOGO_SRC } from "@/lib/site";
+import { isEnglishPath, languagePages } from "@/lib/languages";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 const navLinks = [
   {
     href: "/",
@@ -51,6 +53,11 @@ const navItemMobileClass =
 const navItemUnderlineClass =
   "pointer-events-none absolute inset-x-3 -bottom-0.5 h-0.5 origin-center scale-x-0 rounded-full bg-primary transition-transform duration-300 group-hover/nav:scale-x-100 group-focus-visible/nav:scale-x-100";
 export function Navbar() {
+  const { pathname } = useLocation();
+  const english = isEnglishPath(pathname);
+  const links = english ? languagePages.map((page) => ({ href: page.en, label: page.label, isRoute: true })) : navLinks;
+  const home = english ? '/en' : '/';
+  const contact = english ? '/en/contact' : '/contacto';
   const [isScrolled, setIsScrolled] = useState(false);
   const [isNearTop, setIsNearTop] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -112,11 +119,11 @@ export function Navbar() {
         <nav className="flex items-center justify-between">
           {/* En móvil y tablet, el logo se centra: este hueco equilibra el
               ancho del botón de menú para que quede exactamente en el medio. */}
-          <span aria-hidden="true" className="w-11 shrink-0 lg:hidden" />
+          <div className="shrink-0 lg:hidden"><LanguageSwitcher onChange={() => setIsMobileMenuOpen(false)} /></div>
           {/* Logo */}
           <Link
-            to="/"
-            className="flex items-center gap-3 pl-6 group max-lg:flex-1 max-lg:justify-center max-lg:pl-0"
+            to={home}
+            className="flex min-w-0 items-center gap-3 pl-6 group max-lg:flex-1 max-lg:justify-center max-lg:pl-0"
             onClick={() => {
               window.scrollTo({
                 top: 0,
@@ -129,13 +136,13 @@ export function Navbar() {
               alt="Naturaleza Sin Límites"
               loading="eager"
               decoding="async"
-              className="h-32 w-auto transition-all duration-300 group-hover:scale-110 group-hover:brightness-110 md:h-36 lg:h-40"
+              className="h-32 w-auto max-lg:max-w-full max-sm:h-24 max-sm:object-contain transition-all duration-300 group-hover:scale-110 group-hover:brightness-110 md:h-36 lg:h-40"
             />
           </Link>
 
           {/* Desktop Navigation */}
           <ul className="hidden lg:flex items-center gap-0.5 xl:gap-1">
-            {navLinks.map((link) => (
+            {links.map((link) => (
               <li key={link.href}>
                 {link.isRoute ? (
                   <Link
@@ -161,12 +168,13 @@ export function Navbar() {
 
           {/* Acceso voluntario de cliente, separado del acceso de gestión. */}
           <div className="hidden lg:flex items-center gap-2 xl:gap-4">
-            <Link to="/mi-cuenta" aria-label="Mi cuenta" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-2 text-sm font-medium text-foreground/80 transition-all duration-300 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <LanguageSwitcher />
+            {!english && <Link to="/mi-cuenta" aria-label="Mi cuenta" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-2 text-sm font-medium text-foreground/80 transition-all duration-300 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <UserRound className="h-4 w-4" aria-hidden="true" /><span className="hidden xl:inline">Mi cuenta</span>
-            </Link>
+            </Link>}
             <Button variant="hero" size="default" asChild>
-              <Link to="/contacto" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
-                ¡Reserva Ahora!
+              <Link to={contact} onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+                {english ? 'Enquire now' : '¡Reserva Ahora!'}
               </Link>
             </Button>
           </div>
@@ -175,7 +183,7 @@ export function Navbar() {
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className="lg:hidden min-h-11 min-w-11 rounded-full p-2 text-foreground transition-all duration-300 hover:bg-primary/15 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            aria-label={isMobileMenuOpen ? "Cerrar menú" : "Abrir menú"}
+            aria-label={english ? (isMobileMenuOpen ? 'Close menu' : 'Open menu') : (isMobileMenuOpen ? "Cerrar menú" : "Abrir menú")}
             aria-expanded={isMobileMenuOpen}
             aria-controls="mobile-navigation"
           >
@@ -208,7 +216,7 @@ export function Navbar() {
           >
             <div className="container mx-auto px-4 py-6">
               <ul className="flex flex-col gap-4">
-                {navLinks.map((link) => (
+                {links.map((link) => (
                   <li key={link.href}>
                     {link.isRoute ? (
                       <Link
@@ -235,21 +243,21 @@ export function Navbar() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-6 border-t border-border pt-4">
+              {!english && <div className="mt-6 border-t border-border pt-4">
                 <Link to="/mi-cuenta" onClick={() => setIsMobileMenuOpen(false)} className={`${navItemMobileClass} gap-2`}>
                   <UserRound className="h-5 w-5 text-primary" aria-hidden="true" />Mi cuenta
                 </Link>
-              </div>
+              </div>}
               <div className="mt-3 pt-3 border-t border-border">
                 <Button variant="hero" size="lg" className="w-full" asChild>
                   <Link
-                    to="/contacto"
+                    to={contact}
                     onClick={() => {
                       setIsMobileMenuOpen(false);
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
                   >
-                    ¡Reserva Ahora!
+                    {english ? 'Enquire now' : '¡Reserva Ahora!'}
                   </Link>
                 </Button>
               </div>

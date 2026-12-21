@@ -21,20 +21,21 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { AccountInvitation } from '@/components/customer/AccountInvitation';
+import { englishOffersFor } from '@/data/englishPages';
 
-const contactSchema = z.object({
-  nombre: z.string().trim().min(2, 'El nombre es obligatorio').max(100, 'Máximo 100 caracteres'),
-  email: z.string().trim().email('Introduce un email válido').max(150, 'Máximo 150 caracteres'),
-  phone: z.string().trim().regex(/^[+]?[\d\s()./-]{9,20}$/, 'Introduce un teléfono válido'),
-  interes: z.string().min(1, 'Selecciona qué buscas'),
+const contactSchema = (english = false) => z.object({
+  nombre: z.string().trim().min(2, english ? 'Please enter your name' : 'El nombre es obligatorio').max(100, english ? 'Maximum 100 characters' : 'Máximo 100 caracteres'),
+  email: z.string().trim().email(english ? 'Please enter a valid email' : 'Introduce un email válido').max(150, english ? 'Maximum 150 characters' : 'Máximo 150 caracteres'),
+  phone: z.string().trim().regex(/^[+]?[\d\s()./-]{9,20}$/, english ? 'Please enter a valid phone number' : 'Introduce un teléfono válido'),
+  interes: z.string().min(1, english ? 'Please select an activity' : 'Selecciona qué buscas'),
   personas: z.string().optional(),
-  mensaje: z.string().trim().max(1000, 'Máximo 1000 caracteres').optional(),
+  mensaje: z.string().trim().max(1000, english ? 'Maximum 1000 characters' : 'Máximo 1000 caracteres').optional(),
   rgpd: z.boolean().refine((v) => v === true, {
-    message: 'Debes aceptar la Política de Privacidad para enviar el formulario',
+    message: english ? 'Please accept the privacy policy to send your enquiry' : 'Debes aceptar la Política de Privacidad para enviar el formulario',
   }),
 });
 
-type ContactFormData = z.infer<typeof contactSchema>;
+type ContactFormData = z.infer<ReturnType<typeof contactSchema>>;
 
 const interestOptions = [
   { value: 'aventura', label: 'Experiencia de aventura', icon: Waves },
@@ -47,12 +48,12 @@ const peopleOptions = Array.from({ length: 6 }, (_, i) => String(i + 1));
 
 const inputClasses = 'bg-background/50 border-border text-base h-12 placeholder:text-muted-foreground/70';
 
-const FieldLabel = ({ icon: Icon, children, optional }: { icon?: React.ElementType; children: React.ReactNode; optional?: boolean }) => (
+const FieldLabel = ({ icon: Icon, children, optional, optionalLabel = '(opcional)' }: { icon?: React.ElementType; children: React.ReactNode; optional?: boolean; optionalLabel?: string }) => (
   <span className="flex items-center gap-2 text-base font-semibold text-foreground">
     {Icon && <Icon className="h-5 w-5 text-primary" aria-hidden="true" />}
     {children}
     {optional && (
-      <span className="text-xs font-normal uppercase tracking-wide text-muted-foreground">(opcional)</span>
+      <span className="text-xs font-normal uppercase tracking-wide text-muted-foreground">{optionalLabel}</span>
     )}
   </span>
 );
@@ -67,23 +68,32 @@ const StepTitle = ({ step, children }: { step: string; children: React.ReactNode
   </div>
 );
 
-export function ContactFormSection() {
+export function ContactFormSection({ language = 'es' }: { language?: 'es' | 'en' }) {
+  const english = language === 'en';
+  const t = (es: string, en: string) => english ? en : es;
+  const options = english ? [
+    { value: 'barranquismo', label: 'Canyoning', icon: Waves },
+    { value: 'vias-ferratas', label: 'Via ferrata', icon: Compass },
+    { value: 'espeleologia', label: 'Caving', icon: Flashlight },
+    { value: 'orientacion', label: 'Help me choose', icon: MessageCircle },
+  ] : interestOptions;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const presetInterest = searchParams.get('interes') || '';
-  const initialInterest = interestOptions.some((o) => o.value === presetInterest) ? presetInterest : '';
+  const initialInterest = options.some((o) => o.value === presetInterest) ? presetInterest : '';
+  const requestedLevel = english ? ['canyoning', 'ferratas', 'caving'].flatMap((p) => englishOffersFor(p as 'canyoning' | 'ferratas' | 'caving')).find((o) => o.id === searchParams.get('nivel')) : undefined;
 
   const form = useForm<ContactFormData>({
-    resolver: zodResolver(contactSchema),
+    resolver: zodResolver(contactSchema(english)),
     defaultValues: {
       nombre: '',
       email: '',
       phone: '',
       interes: initialInterest,
       personas: '',
-      mensaje: '',
+      mensaje: requestedLevel ? `I'm interested in ${requestedLevel.name.toLowerCase()}.` : '',
       rgpd: false,
     },
   });
@@ -98,7 +108,7 @@ export function ContactFormSection() {
           nombre: data.nombre,
           email: data.email,
           phone: data.phone,
-          interes: interestOptions.find(o => o.value === data.interes)?.label || data.interes,
+          interes: options.find(o => o.value === data.interes)?.label || data.interes,
           personas: data.personas || null,
           mensaje: data.mensaje || null,
           rgpd: true,
@@ -109,14 +119,14 @@ export function ContactFormSection() {
 
       setIsSubmitted(true);
       toast({
-        title: '¡Mensaje enviado!',
-        description: 'Te responderé en menos de 24 horas.',
+        title: t('¡Mensaje enviado!', 'Enquiry sent!'),
+        description: t('Te responderé en menos de 24 horas.', 'Thank you. We will reply personally.'),
       });
       form.reset();
     } catch (error) {
       toast({
-        title: 'Error al enviar',
-        description: 'Por favor, inténtalo de nuevo o contacta por WhatsApp.',
+        title: t('Error al enviar', 'Unable to send'),
+        description: t('Por favor, inténtalo de nuevo o contacta por WhatsApp.', 'Please try again or contact us on WhatsApp.'),
         variant: 'destructive',
       });
     } finally {
@@ -125,7 +135,7 @@ export function ContactFormSection() {
   };
 
   const phone = '+34685609542';
-  const whatsappUrl = `https://wa.me/${phone.replace(/\s/g, '')}?text=${encodeURIComponent('Hola, quiero más información sobre vuestras actividades.')}`;
+  const whatsappUrl = `https://wa.me/${phone.replace(/\s/g, '')}?text=${encodeURIComponent(t('Hola, quiero más información sobre vuestras actividades.', 'Hi! I would like more information about your adventure activities in Malaga.'))}`;
 
   if (isSubmitted) {
     return (
@@ -140,18 +150,17 @@ export function ContactFormSection() {
             <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
               <CheckCircle className="w-8 h-8 text-primary" />
             </div>
-            <h3 className="text-2xl font-bold mb-4">¡Gracias por tu mensaje!</h3>
+            <h3 className="text-2xl font-bold mb-4">{t('¡Gracias por tu mensaje!', 'Thank you for your message!')}</h3>
             <p className="text-muted-foreground mb-6">
-              Te responderé personalmente en menos de 24 horas.
-              Si necesitas una respuesta más rápida, puedes escribirme por WhatsApp.
+              {t('Te responderé personalmente en menos de 24 horas. Si necesitas una respuesta más rápida, puedes escribirme por WhatsApp.', 'I will reply personally. For a quicker conversation, you can also contact me on WhatsApp.')}
             </p>
-            <div className="mb-6"><AccountInvitation compact /></div>
+            {!english && <div className="mb-6"><AccountInvitation compact /></div>}
             <Button
               variant="outline"
               onClick={() => setIsSubmitted(false)}
               className="gap-2"
             >
-              Enviar otro mensaje
+              {t('Enviar otro mensaje', 'Send another message')}
             </Button>
           </motion.div>
         </div>
@@ -171,13 +180,13 @@ export function ContactFormSection() {
             className="text-center mb-12"
           >
             <p className="text-primary font-heading font-bold uppercase tracking-[0.2em] text-base sm:text-lg mb-3">
-              Escríbenos
+              {t('Escríbenos', 'Get in touch')}
             </p>
             <h2 className="font-heading text-4xl sm:text-5xl font-extrabold uppercase tracking-tight text-foreground mb-4">
-              ¿Cómo te escribo?
+              {t('¿Cómo te escribo?', 'Plan your next adventure')}
             </h2>
             <p className="text-lg sm:text-xl text-muted-foreground">
-              Elige qué buscas, dinos quién eres y te respondo en breve. Sin compromiso.
+              {t('Elige qué buscas, dinos quién eres y te respondo en breve. Sin compromiso.', 'Choose an activity and tell us about your group. We will help you plan your trip, with no obligation.')}
             </p>
           </motion.div>
 
@@ -193,16 +202,16 @@ export function ContactFormSection() {
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-10">
                 {/* Paso 1: Tu consulta */}
                 <div className="space-y-6">
-                  <StepTitle step="1">Tu consulta</StepTitle>
+                  <StepTitle step="1">{t('Tu consulta', 'Your enquiry')}</StepTitle>
 
                   <FormField
                     control={form.control}
                     name="interes"
                     render={({ field }) => (
                       <FormItem>
-                        <FieldLabel>¿Qué buscas?</FieldLabel>
-                        <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Qué buscas">
-                          {interestOptions.map((option) => {
+                        <FieldLabel>{t('¿Qué buscas?', 'Which activity?')}</FieldLabel>
+                        <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={t('Qué buscas', 'Which activity')}>
+                          {options.map((option) => {
                             const selected = field.value === option.value;
                             return (
                               <button
@@ -234,8 +243,8 @@ export function ContactFormSection() {
                     name="personas"
                     render={({ field }) => (
                       <FormItem>
-                        <FieldLabel icon={Users} optional>¿Cuántos sois?</FieldLabel>
-                        <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Número de personas">
+                        <FieldLabel icon={Users} optional optionalLabel={t('(opcional)', '(optional)')}>{t('¿Cuántos sois?', 'How many people?')}</FieldLabel>
+                        <div className="flex flex-wrap gap-3" role="radiogroup" aria-label={t('Número de personas', 'Number of people')}>
                           {peopleOptions.map((n) => {
                             const selected = field.value === n;
                             return (
@@ -268,7 +277,7 @@ export function ContactFormSection() {
                                 : 'border-border bg-background/50 text-foreground hover:border-primary/50'
                             )}
                           >
-                            Grupo (+6)
+                            {t('Grupo (+6)', 'Group (6+)')}
                           </button>
                         </div>
                         <FormMessage />
@@ -279,7 +288,7 @@ export function ContactFormSection() {
 
                 {/* Paso 2: Tus datos */}
                 <div className="space-y-6">
-                  <StepTitle step="2">Tus datos</StepTitle>
+                  <StepTitle step="2">{t('Tus datos', 'Your details')}</StepTitle>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <FormField
@@ -288,11 +297,11 @@ export function ContactFormSection() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel className="text-foreground">
-                            <FieldLabel icon={Users}>Nombre</FieldLabel>
+                            <FieldLabel icon={Users}>{t('Nombre', 'Name')}</FieldLabel>
                           </FormLabel>
                           <FormControl>
                             <Input
-                              placeholder="Tu nombre"
+                              placeholder={t('Tu nombre', 'Your name')}
                               autoComplete="name"
                               className={inputClasses}
                               {...field}
@@ -316,7 +325,7 @@ export function ContactFormSection() {
                               type="email"
                               inputMode="email"
                               autoComplete="email"
-                              placeholder="correo@ejemplo.com"
+                              placeholder={t('correo@ejemplo.com', 'you@example.com')}
                               className={inputClasses}
                               {...field}
                             />
@@ -332,7 +341,7 @@ export function ContactFormSection() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel className="text-foreground">
-                            <FieldLabel icon={Phone}>Teléfono</FieldLabel>
+                            <FieldLabel icon={Phone}>{t('Teléfono', 'Phone')}</FieldLabel>
                           </FormLabel>
                           <FormControl>
                             <Input
@@ -356,11 +365,11 @@ export function ContactFormSection() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-foreground">
-                          <FieldLabel icon={MessageSquare} optional>Mensaje</FieldLabel>
+                          <FieldLabel icon={MessageSquare} optional optionalLabel={t('(opcional)', '(optional)')}>{t('Mensaje', 'Message')}</FieldLabel>
                         </FormLabel>
                         <FormControl>
                           <Textarea
-                            placeholder="Fechas, nivel, lo que te interesa..."
+                            placeholder={t('Fechas, nivel, lo que te interesa...', 'Preferred dates, experience and anything you would like to ask...')}
                             className="bg-background/50 border-border text-base min-h-[80px] resize-none placeholder:text-muted-foreground/70"
                             {...field}
                           />
@@ -385,6 +394,7 @@ export function ContactFormSection() {
                             />
                           </FormControl>
                           <FormLabel className="text-sm font-normal leading-relaxed text-muted-foreground">
+                            {english ? <>I have read and accept the <Link to="/privacidad" className="text-primary hover:underline">privacy policy (Spanish)</Link>. Naturaleza Sin Límites will use my details to respond to my enquiry and manage my booking.</> : <>
                             He leído y acepto la{' '}
                             <Link to="/privacidad" className="text-primary hover:underline">
                               Política de Privacidad
@@ -400,6 +410,7 @@ export function ContactFormSection() {
                               naturaleza.s.limites@gmail.com
                             </a>
                             .
+                            </>}
                           </FormLabel>
                         </div>
                         <FormMessage />
@@ -418,12 +429,12 @@ export function ContactFormSection() {
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-5 h-5 animate-spin" />
-                      Enviando...
+                      {t('Enviando...', 'Sending...')}
                     </>
                   ) : (
                     <>
                       <Send className="w-5 h-5" />
-                      Enviar solicitud
+                      {t('Enviar solicitud', 'Send enquiry')}
                     </>
                   )}
                 </Button>
@@ -433,7 +444,7 @@ export function ContactFormSection() {
             {/* WhatsApp alternative */}
             <div className="mt-8 pt-6 border-t border-border text-center">
               <p className="text-base text-muted-foreground mb-3">
-                Si prefieres, puedes escribirme directamente por WhatsApp
+                {t('Si prefieres, puedes escribirme directamente por WhatsApp', 'Prefer a chat? Get in touch directly on WhatsApp.')}
               </p>
               <a
                 href={whatsappUrl}
@@ -442,7 +453,7 @@ export function ContactFormSection() {
                 className="inline-flex items-center gap-2 text-primary hover:text-primary/80 font-medium transition-colors"
               >
                 <MessageCircle className="w-4 h-4" />
-                Abrir WhatsApp
+                {t('Abrir WhatsApp', 'Open WhatsApp')}
               </a>
             </div>
           </motion.div>
