@@ -456,6 +456,41 @@
       "when": 1797531156416,
       "tag": "0064_catalog_for_outing_public_model",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797531156417,
+      "tag": "0065_sprint4_loyalty_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797531156418,
+      "tag": "0066_sprint4_loyalty_admin_alias",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797531156419,
+      "tag": "0067_sprint4_redemption_next_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797867619745,
+      "tag": "0068_sprint4_document_immutable_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797867661919,
+      "tag": "0069_sprint4_isolate_loyalty_environments",
+      "breakpoints": true
     }
   ]
 }

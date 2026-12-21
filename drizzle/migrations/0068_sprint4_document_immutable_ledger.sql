@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.loyalty_ledger IS 'Immutable loyalty movements; balances are derived per holder and environment. Administration uses validated RPCs; customers read only their own verified, currently linked account through get_my_loyalty.';

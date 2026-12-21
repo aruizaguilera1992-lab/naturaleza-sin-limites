@@ -6,6 +6,7 @@ import { CalendarDays, CheckCircle2, CreditCard, Loader2, LogOut, Mountain, Refr
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { AccessLayout } from "@/components/auth/AccessLayout";
+import { CustomerLoyalty } from "@/components/account/CustomerLoyalty";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -196,6 +197,7 @@ export default function MiCuenta() {
             </section>
           </div>
           <div className="space-y-8">
+            {account?.linkStatus === "vinculada" && <CustomerLoyalty environment={environment} />}
             <BookingSection title="Próximas salidas" icon={<CalendarDays className="h-5 w-5 text-primary" />} bookings={upcoming} empty="No tienes próximas salidas vinculadas." environment={environment} paymentBusy={paymentBusy} onRequestPayment={requestPayment} />
             <BookingSection title="Historial" icon={<Mountain className="h-5 w-5 text-primary" />} bookings={history} empty="Tu historial aparecerá aquí cuando administración vincule tus reservas." environment={environment} paymentBusy={paymentBusy} onRequestPayment={requestPayment} />
             <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-heading text-lg text-foreground">¿Otra aventura?</h2><p className="mt-1 text-sm text-muted-foreground">Consulta el calendario o repite una experiencia. La reserva de invitados sigue disponible.</p></div><div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/calendario">Ver salidas</Link></Button><Button asChild><Link to="/actividades">Consultar actividades</Link></Button></div></div>

@@ -17,6 +17,7 @@ type Props = {
   seguimiento: ReactNode;
   reservas: ReactNode;
   notas: ReactNode;
+  fidelizacion?: ReactNode;
   adminActions: ReactNode;
   onSaved: () => void;
   /** Contenedor del título (p. ej. SheetTitle) para accesibilidad. */
@@ -25,7 +26,7 @@ type Props = {
   initialTab?: ContactTab;
 };
 
-export type ContactTab = "ficha" | "seguimiento" | "reservas" | "notas";
+export type ContactTab = "ficha" | "seguimiento" | "reservas" | "notas" | "fidelizacion";
 
 const TABS = [["ficha", "Ficha"], ["seguimiento", "Seguimiento"], ["reservas", "Reservas y pagos"], ["notas", "Notas"]] as const;
 
@@ -39,6 +40,7 @@ export function ContactDetail(p: Props) {
   const greet = `Hola ${c.nombre.split(" ")[0]}, soy Antonio de Naturaleza Sin Límites.`;
   const wa = whatsappLink(ch.phone, greet), tel = telLink(ch.phone), mail = mailtoLink(ch.email, "Naturaleza Sin Límites", greet);
   const fu = followUpBucket(c.next_action_at ?? null);
+  const tabs: readonly (readonly [ContactTab, string])[] = p.fidelizacion ? [...TABS, ["fidelizacion", "Fidelización"]] : TABS;
 
   return (
     <div className="mx-auto w-full max-w-4xl">
@@ -77,13 +79,14 @@ export function ContactDetail(p: Props) {
 
       <Tabs defaultValue={p.initialTab ?? "ficha"} className="mt-4">
         <TabsList className="flex h-auto w-full justify-start overflow-x-auto whitespace-nowrap">
-          {TABS.map(([v, l]) => <TabsTrigger key={v} value={v} className="shrink-0">{l}</TabsTrigger>)}
+          {tabs.map(([v, l]) => <TabsTrigger key={v} value={v} className="shrink-0">{l}</TabsTrigger>)}
         </TabsList>
         {/* forceMount: las pestañas ocultas no se desmontan, así no se pierden cambios sin guardar. */}
         <TabsContent value="ficha" forceMount className="space-y-5 data-[state=inactive]:hidden">{p.ficha}</TabsContent>
         <TabsContent value="seguimiento" forceMount className="space-y-5 data-[state=inactive]:hidden">{p.seguimiento}</TabsContent>
         <TabsContent value="reservas" forceMount className="space-y-6 data-[state=inactive]:hidden">{p.reservas}</TabsContent>
         <TabsContent value="notas" forceMount className="data-[state=inactive]:hidden">{p.notas}</TabsContent>
+        {p.fidelizacion && <TabsContent value="fidelizacion" forceMount className="data-[state=inactive]:hidden">{p.fidelizacion}</TabsContent>}
       </Tabs>
 
     </div>

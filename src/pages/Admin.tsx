@@ -17,6 +17,7 @@ import { ContactDetail } from "@/components/admin/contact/ContactDetail";
 import { ContactFollowUp, ContactTimeline } from "@/components/admin/ContactTimeline";
 import { RelatedBookings } from "@/components/admin/contact/RelatedBookings";
 import { ContactCustomerAccount } from "@/components/admin/contact/ContactCustomerAccount";
+import { ContactLoyalty } from "@/components/admin/contact/ContactLoyalty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { contactChannels, mailtoLink, telLink, whatsappLink } from "@/lib/crmContact";
 import { NewContactDialog } from "@/components/admin/NewContactDialog";
@@ -71,6 +72,7 @@ import {
   Repeat,
   FileText,
   CalendarClock,
+  Award,
 } from "lucide-react";
 import {
   ACTIVITY_TZ,
@@ -1197,6 +1199,7 @@ export default function Admin() {
         )}
         <div className="mt-6"><StatusSelect table="bookings" id={b.id} value={b.status} /></div>
         <NotesField key={b.id} id={b.id} value={b.admin_notes} onSave={(n) => updateNotes("bookings", b.id, n)} />
+        {b.contact_id && <div className="mt-5 rounded-xl border border-primary/30 bg-primary/5 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-heading font-semibold text-foreground">Puntos y recompensas</h3><p className="mt-1 text-xs text-muted-foreground">Cierra asistencia, concilia puntos o registra un canje desde la ficha del titular.</p></div><Button variant="outline" className="min-h-11 gap-2" onClick={() => { setTab("contacts"); openContact(b.contact_id!, "fidelizacion"); }}><Award className="h-4 w-4" />Abrir Fidelización</Button></div></div>}
         <DossierPanel key={`dossier-${b.event_id ?? b.id}`} booking={b} globalEvent={!!b.event_id} defaultRules={(ev as { rules?: string | null } | undefined)?.rules ?? null} />
         <DeleteRecordButton target="booking" id={b.id} onDeleted={() => { setSelectedId(null); loadData(); }} />
       </section>
@@ -1528,6 +1531,7 @@ export default function Admin() {
                     />
                 </>}
                 notas={<NotesField key={c.id} id={c.id} value={c.admin_notes} onSave={(n) => updateNotes("contact_submissions", c.id, n)} />}
+                fidelizacion={<ContactLoyalty key={`loyalty-${c.id}`} contactId={c.id} environment={paymentEnvironment} onChanged={() => void loadData()} />}
                 adminActions={<DeleteRecordButton className="mt-3 w-full" target="contact" id={c.id} onDeleted={() => { setSelectedId(null); loadData(); }} />}
               />
             );

@@ -1,5 +1,16 @@
 # Roadmap
 
+## Sprint 4 · Puntos y recompensas (15/12/2026)
+- [x] Revisar esquema real, resumen económico, vínculos del sprint 3 y paneles admin sin alterar sprints 1–3.
+- [x] Añadir cierre explícito de asistencia, abono único de 10 puntos, conciliación posterior y separación estricta de entornos.
+- [x] Añadir libro inmutable, saldo derivado, anulaciones, ajustes documentados y canje administrativo de 30 puntos = 5 € sin tocar cobros.
+- [x] Integrar Contactos > Fidelización, acceso desde reservas y Mi cuenta, sin cambiar el acceso de invitados.
+- [x] Recuperación del 21/12: migraciones del sprint renumeradas 0065–0067 conservando sus bytes; catálogo 0064 y todas las migraciones previas intactas. 0068 documenta el libro y 0069 separa saldos, historiales y canjes por entorno.
+- [x] Prueba SQL efímera del sprint con rollback y bloqueo de canje real con puntos sandbox; 12 pruebas de interfaz focalizadas y 428 de 429 de la suite general pasan. El único fallo sigue siendo el previo de mapas, sin tocar.
+- [x] Sin publicación, fusión, datos reales o persistentes, correos, secretos, Stripe ni funciones de cobro/precios/reservas existentes; 0 cierres y 0 movimientos en la base del borrador.
+- [x] Contactos > Fidelización comprobado en móvil y escritorio con sesión temporal local; Mi cuenta comprobado con esa sesión y respuestas simuladas, sin escrituras. Cuenta temporal retirada al terminar.
+- Límite: sin datos de reembolso en el sistema; devolución total y parciales se anulan/corrigen a mano con motivo. La regla técnica del libro no cupo en AGENTS.md raíz (límite de tamaño).
+
 ## Catálogo por niveles con recorridos (13/12/2026)
 - [x] Recorridos de barranquismo (26) y ferratas (23) en cada nivel, con ficha pública existente o detalle compacto; «Ver nivel» único en las tarjetas de nivel.
 - [ ] Pendiente de Antonio: nivel de La Pita; conflictos de grado/municipio (Lentegí, Majales, Buitreras, Tajo de Ronda, John Hogbin, Cueva Horá, pack Tajo de Ronda) y de duración/edad; recorridos de espeleología sin ficha pública.
