@@ -1,0 +1,2 @@
+# src/data
+- Level pages list routes only from the explicit allowlist in levelRoutes.ts (commercial level from the NSL catalogue, technical grade separate); a route links to /actividades/:category/:slug only when that public profile matches route and grade, otherwise to the compact /niveles/:id/recorridos/:routeId detail with no price, and Excel duration/age are hidden where they conflict with the public profile. Why: publishes levels without inventing data or exposing unverified old profiles.

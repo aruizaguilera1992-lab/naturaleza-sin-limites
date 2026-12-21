@@ -8,6 +8,7 @@ import { WhatsAppButton } from '@/components/WhatsAppButton';
 import { LevelVisualStrip } from '@/components/shared/LevelVisualStrip';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { LevelRoutesSection } from '@/components/niveles/LevelRoutesSection';
 import { levelOfferExplanation, levelOfferPhotos, levelOffers, levelOfferWhatsapp } from '@/data/levelOffers';
 
 /** Ficha propia de un nivel: explica en qué consiste, sin repetir la página de disciplina. */
@@ -55,6 +56,7 @@ export default function LevelOfferPage() {
             <ul className="mt-3 grid gap-2 text-sm text-muted-foreground">{o.incluye.map((c) => <li key={c} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{c}</li>)}</ul>
           </section>
         </div>
+        <LevelRoutesSection levelId={o.id} />
         <div className="mt-8 rounded-xl border border-border bg-card p-5">
           {o.precioDesde ? <p className="text-muted-foreground">Desde <span className="text-2xl font-extrabold text-primary">{o.precioDesde} €</span> / persona</p> : <p className="text-lg font-bold text-primary">Precio a consultar</p>}
           <p className="mt-1 text-sm text-muted-foreground">El recorrido concreto se elige contigo según el nivel del grupo, la época y las condiciones.</p>

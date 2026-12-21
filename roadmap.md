@@ -1,5 +1,9 @@
 # Roadmap
 
+## Catálogo por niveles con recorridos (13/12/2026)
+- [x] Recorridos de barranquismo (26) y ferratas (23) en cada nivel, con ficha pública existente o detalle compacto; «Ver nivel» único en las tarjetas de nivel.
+- [ ] Pendiente de Antonio: nivel de La Pita; conflictos de grado/municipio (Lentegí, Majales, Buitreras, Tajo de Ronda, John Hogbin, Cueva Horá, pack Tajo de Ronda) y de duración/edad; recorridos de espeleología sin ficha pública.
+
 ## Inglés · páginas clave
 - [x] Añadir cinco páginas inglesas con ofertas existentes y contacto traducido.
 - [x] Selector ES/EN, metadatos cruzados y sitemap.

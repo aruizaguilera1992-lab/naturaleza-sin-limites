@@ -81,7 +81,7 @@ function ActivityCard({ activity, index, isInCompareList, isFavorite, onToggleCo
         {isList && <p className="mt-3 line-clamp-2 text-sm leading-6 text-muted-foreground">{activity.shortDescription}</p>}
         <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><CalendarCheck className="h-4 w-4 text-primary" />Salidas bajo petición</p>
 
-        <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
+        <div className={cn('mt-auto grid gap-2 pt-4', activity.href ? 'grid-cols-1' : 'grid-cols-2')}>
           {activity.href ? (
             <Button variant="hero" size="sm" className="min-h-11 px-2" asChild><Link to={activity.href}>Ver nivel</Link></Button>
           ) : activity.priceValue > 0 ? (
@@ -91,7 +91,7 @@ function ActivityCard({ activity, index, isInCompareList, isFavorite, onToggleCo
               <a href={`https://wa.me/34685609542?text=${encodeURIComponent(`Hola, me interesa la actividad de espeleología "${activity.name}". ¿Me podéis dar precio y disponibilidad?`)}`} target="_blank" rel="noopener noreferrer">Consultar</a>
             </Button>
           )}
-          <Button variant="outline" size="sm" className="min-h-11 px-2" asChild><Link to={profileUrl}>Ver experiencia</Link></Button>
+          {!activity.href && <Button variant="outline" size="sm" className="min-h-11 px-2" asChild><Link to={profileUrl}>Ver experiencia</Link></Button>}
         </div>
       </div>
     </motion.article>
