@@ -47,7 +47,7 @@ const navLinks = [
 // navegar con teclado): pastilla con tinte de la marca, texto en color
 // principal y subrayado que crece desde el centro.
 const navItemClass =
-  "group/nav relative inline-flex items-center whitespace-nowrap rounded-full px-2 py-2 text-sm font-medium uppercase tracking-wider text-foreground/80 transition-all duration-300 hover:bg-primary/15 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+  "group/nav relative inline-flex items-center whitespace-nowrap rounded-full px-2 py-2 text-xs font-medium uppercase tracking-wider text-foreground/80 transition-all duration-300 hover:bg-primary/15 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary 2xl:px-2.5 2xl:text-sm";
 const navItemMobileClass =
   "group/nav relative flex items-center whitespace-nowrap rounded-xl px-3 py-2.5 font-medium uppercase tracking-wider text-foreground/80 transition-all duration-300 hover:bg-primary/15 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const navItemUnderlineClass =
@@ -119,11 +119,11 @@ export function Navbar() {
         <nav className="flex items-center justify-between">
           {/* En móvil y tablet, el logo se centra: este hueco equilibra el
               ancho del botón de menú para que quede exactamente en el medio. */}
-          <div className="shrink-0 2xl:hidden"><LanguageSwitcher onChange={() => setIsMobileMenuOpen(false)} /></div>
+          <div className="shrink-0 xl:hidden"><LanguageSwitcher onChange={() => setIsMobileMenuOpen(false)} /></div>
           {/* Logo */}
           <Link
             to={home}
-            className="group flex w-36 min-w-0 shrink-0 items-center sm:w-48 md:w-56 2xl:w-[258px] 2xl:pl-6"
+            className="group flex w-36 min-w-0 shrink-0 items-center sm:w-48 md:w-56 xl:w-44 2xl:w-56 2xl:pl-6"
             onClick={() => {
               window.scrollTo({
                 top: 0,
@@ -143,7 +143,7 @@ export function Navbar() {
           </Link>
 
           {/* Desktop Navigation */}
-          <ul className="hidden 2xl:flex items-center gap-0.5">
+          <ul className="hidden xl:flex items-center gap-0.5 2xl:gap-1">
             {links.map((link) => (
               <li key={link.href}>
                 {link.isRoute ? (
@@ -169,7 +169,7 @@ export function Navbar() {
           </ul>
 
           {/* Acceso voluntario de cliente, separado del acceso de gestión. */}
-          <div className="hidden 2xl:flex shrink-0 items-center gap-2">
+          <div className="hidden xl:flex shrink-0 items-center gap-1 2xl:gap-2">
             <LanguageSwitcher />
             {!english && <Link to="/mi-cuenta" aria-label="Mi cuenta" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-2 text-sm font-medium text-foreground/80 transition-all duration-300 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <UserRound className="h-4 w-4" aria-hidden="true" /><span className="sr-only">Mi cuenta</span>
@@ -184,7 +184,7 @@ export function Navbar() {
           {/* Mobile Menu Toggle */}
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="2xl:hidden min-h-11 min-w-11 shrink-0 rounded-full p-2 text-foreground transition-all duration-300 hover:bg-primary/15 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="xl:hidden min-h-11 min-w-11 shrink-0 rounded-full p-2 text-foreground transition-all duration-300 hover:bg-primary/15 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label={english ? (isMobileMenuOpen ? 'Close menu' : 'Open menu') : (isMobileMenuOpen ? "Cerrar menú" : "Abrir menú")}
             aria-expanded={isMobileMenuOpen}
             aria-controls="mobile-navigation"
@@ -214,7 +214,7 @@ export function Navbar() {
             transition={{
               duration: 0.3,
             }}
-            className="2xl:hidden bg-background/98 backdrop-blur-lg border-t border-border"
+            className="xl:hidden bg-background/98 backdrop-blur-lg border-t border-border"
           >
             <div className="container mx-auto px-4 py-6">
               <ul className="flex flex-col gap-4">
