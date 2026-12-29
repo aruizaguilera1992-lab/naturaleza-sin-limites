@@ -52,6 +52,20 @@ const decorate = (row: ActivityEventRow): ActivityEvent | null => {
   };
 };
 
+/** Busca una salida reservable por id usando la misma vista pública del calendario. */
+export async function getPublicActivityEventById(id: string): Promise<ActivityEvent | null> {
+  const { data, error } = await supabase
+    .from("activity_events_public")
+    .select(EVENT_FIELDS)
+    .eq("id", id)
+    .in("status", ["publicada", "completa"])
+    .gte("starts_at", new Date().toISOString())
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ? decorate(data as ActivityEventRow) : null;
+}
+
 interface Options {
   category?: string;
   slug?: string;

@@ -42,6 +42,7 @@ import ActivityProfilePage from "./pages/ActivityProfilePage";
 import NotFound from "./pages/NotFound";
 import NewsletterAccion from "./pages/NewsletterAccion";
 import EnglishPage from "./pages/EnglishPage";
+import PublicBookingRedirect from "./pages/PublicBookingRedirect";
 import { EnglishLayout } from "./components/EnglishLayout";
 
 
@@ -105,6 +106,7 @@ const App = () => (
             <Route path="/pago/:token" element={<Pago />} />
             <Route path="/contratar/:priceId" element={<Contratar />} />
             <Route path="/gracias" element={<Gracias />} />
+            <Route path="/r/:id" element={<PublicBookingRedirect />} />
             <Route path="/reservar/:category/:slug" element={<ReservarActividad />} />
             <Route path="/mi-suscripcion/:token" element={<MiSuscripcion />} />
             <Route path="/mi-cuenta" element={<MiCuenta />} />
